@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# evcrm one-shot installer for a fresh Ubuntu 22.04 / 24.04 server (e.g. a DigitalOcean droplet).
+# evcrm one-shot installer for a fresh Ubuntu 22.04 / 24.04 server: DigitalOcean, Google Cloud,
+# Oracle Cloud (x86 or ARM/Ampere: every image used is multi-arch).
 #
 # Run as root on the server:
 #   curl -fsSL https://raw.githubusercontent.com/witsanuspb-lab/-Born-tech/claude/vibrant-turing-jg1hs9/evcrm/deploy/install.sh -o install.sh
@@ -41,7 +42,18 @@ if ! command -v docker >/dev/null; then
 fi
 command -v git >/dev/null || apt-get install -y -qq git >/dev/null
 
-if command -v ufw >/dev/null; then
+if iptables -S INPUT 2>/dev/null | grep -q 'icmp-host-prohibited'; then
+  # Oracle Cloud Ubuntu images: iptables (netfilter-persistent) rejects everything but SSH.
+  # Do NOT enable ufw on top of it; open 80/443 above the REJECT rule and save.
+  say "Firewall (Oracle Cloud style iptables): allow HTTP, HTTPS"
+  for port in 80 443; do
+    iptables -C INPUT -p tcp --dport "$port" -m state --state NEW -j ACCEPT 2>/dev/null ||
+      iptables -I INPUT "$(iptables -L INPUT --line-numbers | awk '/REJECT/{print $1; exit}')" \
+        -p tcp --dport "$port" -m state --state NEW -j ACCEPT
+  done
+  command -v netfilter-persistent >/dev/null && netfilter-persistent save >/dev/null 2>&1 || true
+  echo "  Also open TCP 80 and 443 in the cloud console (Oracle: VCN > Security List > Ingress Rules)."
+elif command -v ufw >/dev/null; then
   say "Firewall: allow SSH, HTTP, HTTPS"
   ufw allow OpenSSH >/dev/null; ufw allow 80/tcp >/dev/null; ufw allow 443/tcp >/dev/null
   ufw --force enable >/dev/null

@@ -6,7 +6,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from .models import ConsentPurpose, PolicyKind, PolicyStatus, PolicyTier
+from .models import ConsentPurpose, CustomerStage, PolicyKind, PolicyStatus, PolicyTier
 
 
 class ORM(BaseModel):
@@ -61,6 +61,7 @@ class PromoteIn(BaseModel):
     merge_customer_id: int | None = None
     vehicle: VehicleIn | None = None
     policies: list[PolicyIn] = []
+    stage: CustomerStage | None = None  # None: storefront lead -> new, has a car -> existing, else new
 
 
 class PromoteOut(BaseModel):
@@ -77,6 +78,7 @@ class CustomerIn(BaseModel):
     email: str | None = None
     address: str | None = None
     note: str | None = None
+    stage: CustomerStage = CustomerStage.new
 
 
 class CustomerPatch(BaseModel):
@@ -85,6 +87,7 @@ class CustomerPatch(BaseModel):
     email: str | None = None
     address: str | None = None
     note: str | None = None
+    stage: CustomerStage | None = None
 
 
 class CustomerOut(ORM):
@@ -95,6 +98,7 @@ class CustomerOut(ORM):
     line_user_id: str | None
     address: str | None
     note: str | None
+    stage: CustomerStage
     created_at: dt.datetime | None
 
 
@@ -146,3 +150,8 @@ class LostIn(BaseModel):
 class ConsentIn(BaseModel):
     purpose: ConsentPurpose
     granted: bool
+
+
+class StageIn(BaseModel):
+    stage: CustomerStage
+    note: str | None = Field(None, max_length=500)  # e.g. "จอง ZEEKR 009 มัดจำ 50,000"

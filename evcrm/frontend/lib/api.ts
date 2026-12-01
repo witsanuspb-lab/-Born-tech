@@ -57,7 +57,18 @@ export const ACTIVITY_LABEL: Record<string, string> = {
   renewed: "ต่ออายุแล้ว",
   lost: "ไม่ต่อ",
   pdpa_erased: "ลบข้อมูลตาม PDPA",
+  stage: "เปลี่ยนกลุ่มลูกค้า",
 };
+
+export type Stage = "new" | "booked" | "existing";
+
+/** The three customer groups staff sort imported customers into. */
+export const STAGES: { value: Stage; label: string; hint: string; badge: string }[] = [
+  { value: "new", label: "ลูกค้าใหม่", hint: "สนใจ / ขอทดลองขับ / สอบถาม", badge: "bg-sky-100 text-sky-800 ring-sky-200" },
+  { value: "booked", label: "ลูกค้าจอง", hint: "จองรถแล้ว รอรับรถ", badge: "bg-amber-100 text-amber-900 ring-amber-200" },
+  { value: "existing", label: "ลูกค้าเก่า", hint: "มีรถแล้ว ดูแลต่อประกัน / เข้าศูนย์", badge: "bg-emerald-100 text-emerald-800 ring-emerald-200" },
+];
+export const STAGE_OF = Object.fromEntries(STAGES.map((s) => [s.value, s])) as Record<Stage, (typeof STAGES)[number]>;
 
 export const fmtDateTime = (iso: string | null | undefined, be: boolean) => {
   if (!iso) return "-";

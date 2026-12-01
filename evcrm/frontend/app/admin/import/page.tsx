@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { adminFetch } from "@/lib/api";
+import { StagePicker } from "@/components/admin/StagePicker";
+import { STAGE_OF, adminFetch, type Stage } from "@/lib/api";
 
 type Lead = {
   id: number;
@@ -15,7 +16,7 @@ export default function ImportPage() {
   const [text, setText] = useState("");
   const [msg, setMsg] = useState("");
   const [leads, setLeads] = useState<Lead[]>([]);
-  const [done, setDone] = useState<{ id: number; name: string } | null>(null);
+  const [done, setDone] = useState<{ id: number; name: string; stage: Stage } | null>(null);
 
   const load = useCallback(() => {
     adminFetch<Lead[]>("/leads_raw").then(setLeads).catch((e) => setMsg(String(e.message)));
@@ -55,10 +56,10 @@ export default function ImportPage() {
 
       {done && (
         <p className="rounded-lg bg-green-50 p-3 text-sm text-green-800">
-          บันทึก <b>{done.name}</b> เป็นลูกค้าแล้ว —{" "}
+          บันทึก <b>{done.name}</b> เป็น<b>{STAGE_OF[done.stage].label}</b>แล้ว —{" "}
           <Link className="underline" href={`/admin/customers/${done.id}`}>เปิดข้อมูลลูกค้า</Link>
           {" · "}
-          <Link className="underline" href="/admin/customers">ดูลูกค้าทั้งหมด</Link>
+          <Link className="underline" href={`/admin/customers?stage=${done.stage}`}>ดู{STAGE_OF[done.stage].label}ทั้งหมด</Link>
         </p>
       )}
 
@@ -94,12 +95,18 @@ const FIELDS: [string, string, string?][] = [
   ["note", "หมายเหตุ"],
 ];
 
-function PromoteCard({ lead, onDone }: { lead: Lead; onDone: (c?: { id: number; name: string }) => void }) {
+const CAR_FIELDS = ["model", "plate", "vin", "registered_on", "prb_end", "tax_end", "voluntary_end"];
+
+function PromoteCard({ lead, onDone }: { lead: Lead; onDone: (c?: { id: number; name: string; stage: Stage }) => void }) {
   const [f, setF] = useState<Record<string, string>>(lead.suggested || {});
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
+  // the group: from the sheet's column if it had one, else staff's pick, else a guess (has a car -> existing)
+  const [picked, setPicked] = useState<Stage | null>((lead.suggested?.stage as Stage) || null);
   const set = (k: string, v: string) => setF((x) => ({ ...x, [k]: v }));
   const val = (k: string) => (f[k] || "").trim() || null;
+  const hasCar = CAR_FIELDS.some((k) => val(k));
+  const stage: Stage = picked || (hasCar ? "existing" : "new");
 
   async function promote() {
     setBusy(true);
@@ -127,11 +134,12 @@ function PromoteCard({ lead, onDone }: { lead: Lead; onDone: (c?: { id: number; 
           phone: val("phone"),
           email: val("email"),
           note: val("note"),
+          stage,
           vehicle: Object.values(vehicle).some(Boolean) || policies.length ? vehicle : null,
           policies,
         }),
       });
-      onDone({ id: r.customer_id, name: val("full_name") || "ลูกค้า" });
+      onDone({ id: r.customer_id, name: val("full_name") || "ลูกค้า", stage });
     } catch (e) {
       setErr(String((e as Error).message));
     } finally {
@@ -153,9 +161,18 @@ function PromoteCard({ lead, onDone }: { lead: Lead; onDone: (c?: { id: number; 
         ))}
       </div>
       <p className="text-xs text-slate-500">ถ้าใส่วันจดทะเบียนแต่ไม่รู้วันหมด พ.ร.บ./ภาษี ระบบจะประมาณการให้และขอให้ลูกค้ายืนยัน</p>
+      <fieldset className="space-y-1.5">
+        <legend className="text-xs font-medium text-slate-600">
+          กลุ่มลูกค้า {!picked && <span className="font-normal text-slate-500">(ระบบเลือกให้จากข้อมูล — กดเปลี่ยนได้)</span>}
+        </legend>
+        <StagePicker name={`stage-${lead.id}`} value={stage} onChange={setPicked} disabled={busy} />
+        {stage !== "existing" && hasCar && (
+          <p className="text-xs text-amber-700">แถวนี้มีข้อมูลรถ — ถ้าลูกค้ารับรถแล้ว ควรเลือก "ลูกค้าเก่า"</p>
+        )}
+      </fieldset>
       <div className="flex gap-2">
         <button className="btn-primary" disabled={busy || !val("full_name")} onClick={promote}>
-          ยืนยันเป็นลูกค้า
+          ยืนยันเป็น{STAGE_OF[stage].label}
         </button>
         <button
           className="btn-ghost"

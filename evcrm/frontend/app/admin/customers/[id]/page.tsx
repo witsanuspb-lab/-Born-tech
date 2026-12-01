@@ -3,14 +3,15 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { ACTIVITY_LABEL, KIND_LABEL, TIER_LABEL, adminFetch, fmtDateTime } from "@/lib/api";
+import { StageBadge, StagePicker } from "@/components/admin/StagePicker";
+import { ACTIVITY_LABEL, KIND_LABEL, STAGE_OF, TIER_LABEL, adminFetch, fmtDateTime, type Stage } from "@/lib/api";
 import { fmtDate, thb, useBuddhistEra } from "@/lib/date";
 
 type Policy = { id: number; kind: string; tier: string | null; insurer: string | null; end_date: string; status: string; is_estimated: boolean; premium: number | null };
 type Vehicle = { id: number; model: string | null; plate: string | null; vin: string | null; registered_on: string | null; policies: Policy[] };
 type Detail = {
   id: number; full_name: string; phone: string | null; email: string | null; line_user_id: string | null;
-  address: string | null; note: string | null; created_at: string | null;
+  address: string | null; note: string | null; created_at: string | null; stage: Stage;
   vehicles: Vehicle[];
   consents: { purpose: string; granted: boolean; text_version: string; granted_at: string | null; channel: string | null }[];
   interactions: { id: number; type: string; body: string | null; created_at: string | null; actor: string | null }[];
@@ -26,9 +27,13 @@ export default function CustomerDetail() {
   const [note, setNote] = useState("");
   const [car, setCar] = useState({ model: "", plate: "", registered_on: "" });
   const [busy, setBusy] = useState(false);
+  const [stage, setStage] = useState<Stage>("new");
+  const [stageNote, setStageNote] = useState("");
 
   const load = useCallback(() => {
-    adminFetch<Detail>(`/customers/${id}`).then(setC).catch((e) => setErr(String(e.message || e)));
+    adminFetch<Detail>(`/customers/${id}`)
+      .then((d) => { setC(d); setStage(d.stage); })
+      .catch((e) => setErr(String(e.message || e)));
   }, [id]);
   useEffect(load, [load]);
 
@@ -61,7 +66,8 @@ export default function CustomerDetail() {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h1 className="text-xl font-bold">
-              {c.full_name}
+              <span className="mr-2">{c.full_name}</span>
+              <span className="align-middle"><StageBadge stage={c.stage} /></span>
               {c.line_user_id && <span className="ml-2 rounded bg-green-600 px-1.5 align-middle text-xs text-white">LINE</span>}
             </h1>
             <p className="text-sm text-slate-600">ลงทะเบียน {fmtDateTime(c.created_at, be)}</p>
@@ -75,6 +81,40 @@ export default function CustomerDetail() {
           <div><dt className="text-slate-500">ยินยอมรับข่าวสาร/เสนอประกัน</dt><dd>{consent("marketing")}</dd></div>
         </dl>
       </div>
+
+      <section className="card space-y-3">
+        <h2 className="font-semibold">กลุ่มลูกค้า</h2>
+        <form
+          className="space-y-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            run(() =>
+              adminFetch(`/customers/${c.id}/stage`, {
+                method: "POST",
+                body: JSON.stringify({ stage, note: stageNote.trim() || null }),
+              }).then(() => setStageNote("")),
+            );
+          }}
+        >
+          <StagePicker value={stage} onChange={setStage} disabled={busy} />
+          <div className="flex gap-2">
+            <input
+              className="input"
+              placeholder={stage === "booked" ? "รายละเอียดการจอง เช่น ZEEKR 009 สีดำ มัดจำ 50,000 รับรถ ม.ค." : "หมายเหตุ (ไม่บังคับ)"}
+              value={stageNote}
+              maxLength={500}
+              onChange={(e) => setStageNote(e.target.value)}
+              aria-label="หมายเหตุการเปลี่ยนกลุ่ม"
+            />
+            <button className="btn-primary shrink-0" disabled={busy || (stage === c.stage && !stageNote.trim())}>
+              {stage === c.stage ? "บันทึก" : `ย้ายเป็น${STAGE_OF[stage].label}`}
+            </button>
+          </div>
+          {stage === "existing" && c.stage !== "existing" && c.vehicles.length === 0 && (
+            <p className="text-xs text-slate-500">เพิ่มรถด้านล่างด้วย เพื่อให้ระบบเตือนต่อ พ.ร.บ. / ภาษี / ประกัน</p>
+          )}
+        </form>
+      </section>
 
       <section className="card space-y-3">
         <h2 className="font-semibold">ประวัติการติดต่อ</h2>
@@ -108,7 +148,7 @@ export default function CustomerDetail() {
 
       <section className="card space-y-3">
         <h2 className="font-semibold">รถและกรมธรรม์</h2>
-        {c.vehicles.length === 0 && <p className="text-sm text-slate-500">ยังไม่มีรถ — เพิ่มเมื่อลูกค้าซื้อรถ ระบบจะคำนวณวันครบ พ.ร.บ. และภาษีจากวันจดทะเบียนให้</p>}
+        {c.vehicles.length === 0 && <p className="text-sm text-slate-500">ยังไม่มีรถ — เพิ่มเมื่อลูกค้ารับรถ ระบบจะย้ายเป็นลูกค้าเก่า และคำนวณวันครบ พ.ร.บ. และภาษีจากวันจดทะเบียนให้</p>}
         {c.vehicles.map((v) => (
           <div key={v.id} className="rounded-lg border border-slate-200 p-3">
             <div className="font-medium">{v.model || "-"} · {v.plate || "ไม่มีทะเบียน"}</div>

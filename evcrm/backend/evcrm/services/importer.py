@@ -20,6 +20,7 @@ SYNONYMS: dict[str, list[str]] = {
     "email": ["อีเมล", "อีเมล์", "email", "mail"],
     "address": ["ที่อยู่", "address"],
     "note": ["หมายเหตุ", "note", "notes", "remark"],
+    "stage": ["กลุ่ม", "กลุ่มลูกค้า", "ประเภทลูกค้า", "สถานะ", "สถานะลูกค้า", "stage", "status", "customertype"],
     "model": ["รุ่น", "รุ่นรถ", "model"],
     "variant": ["รุ่นย่อย", "variant", "trim"],
     "color": ["สี", "สีรถ", "color", "colour"],
@@ -34,6 +35,27 @@ SYNONYMS: dict[str, list[str]] = {
     "prb_end": ["พรบหมด", "วันหมดพรบ", "พรบหมดอายุ", "prbend"],
     "tax_end": ["ภาษีหมด", "วันหมดภาษี", "วันครบภาษี", "ภาษีครบ", "taxend"],
 }
+# a sheet's "กลุ่มลูกค้า" column -> new / booked / existing; also 1/2/3 in that order
+STAGE_WORDS: list[tuple[str, tuple[str, ...]]] = [
+    ("booked", ("จอง", "book", "reserve", "deposit", "มัดจำ", "รอรับรถ")),
+    ("existing", ("เก่า", "existing", "old", "รับรถแล้ว", "ซื้อแล้ว", "owner", "customer")),
+    ("new", ("ใหม่", "new", "lead", "สนใจ", "prospect", "ทดลองขับ")),
+]
+STAGE_NUMBERS = {"1": "new", "2": "booked", "3": "existing"}
+
+
+def parse_stage(value: str) -> str | None:
+    v = str(value).strip().lower()
+    if v in STAGE_NUMBERS:
+        return STAGE_NUMBERS[v]
+    if v[:2] in ("1.", "2.", "3."):
+        return STAGE_NUMBERS[v[0]]
+    for stage, words in STAGE_WORDS:
+        if any(w in v for w in words):
+            return stage
+    return None
+
+
 DATE_FIELDS = {"registered_on", "delivered_on", "voluntary_end", "prb_end", "tax_end"}
 
 _NORM_RE = re.compile(r"[\s._\-/()]+")
@@ -121,6 +143,8 @@ def suggest(blob: dict[str, Any]) -> dict[str, Any]:
 
     if "phone" in out:
         out["phone"] = normalize_phone(out["phone"]) or out["phone"]
+    if "stage" in out:
+        out["stage"] = parse_stage(out["stage"])
     for f in DATE_FIELDS & out.keys():
         parsed = parse_loose_date(out[f])
         out[f] = parsed.isoformat() if parsed else None

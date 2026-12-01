@@ -118,7 +118,7 @@ The Orchestrator also has `save_memory`, `recall_memory`, and `list_memories` to
 A separate project in `evcrm/` (unrelated to the agent system above). See `evcrm/README.md` (Thai) for setup.
 
 ```bash
-cd evcrm/backend && pytest                      # 76 tests, SQLite; set TEST_DATABASE_URL for Postgres
+cd evcrm/backend && pytest                      # 107 tests, SQLite; set TEST_DATABASE_URL for Postgres
 cd evcrm/backend && python -m evcrm.worker run --dry-run
 cd evcrm/frontend && npm run typecheck && npm run build
 ```

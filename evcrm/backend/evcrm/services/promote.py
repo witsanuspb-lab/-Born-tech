@@ -4,7 +4,7 @@ from __future__ import annotations
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..models import Consent, ConsentPurpose, Customer, Interaction, LeadRaw, Policy, Vehicle
+from ..models import Consent, ConsentPurpose, Customer, CustomerStage, Interaction, LeadRaw, Policy, Vehicle
 from ..phone import normalize_phone
 from ..schemas import PromoteIn, PromoteOut
 
@@ -66,6 +66,14 @@ def promote_lead(db: Session, lead: LeadRaw, data: PromoteIn, actor: str) -> Pro
         from .policies import ensure_estimated_policies  # step 3 hook
         policy_ids += [p.id for p in ensure_estimated_policies(db, vehicle)]
 
+    # stage: what staff picked; otherwise a car means an existing customer (ลูกค้าเก่า), else new.
+    # A merged customer keeps their stage unless staff picked one.
+    if merged:
+        if data.stage is not None:
+            set_stage(db, customer, data.stage, actor, note=None)
+    else:
+        customer.stage = data.stage or (CustomerStage.existing if vehicle is not None else CustomerStage.new)
+
     blob = lead.blob or {}
     if lead.source == "storefront":
         # the web form recorded consent at submit time: keep it, with its version and IP
@@ -81,8 +89,27 @@ def promote_lead(db: Session, lead: LeadRaw, data: PromoteIn, actor: str) -> Pro
                                                if blob.get(k)), actor="customer"))
 
     db.add(Interaction(customer_id=customer.id, type="import",
-                       body=f"นำเข้าจาก leads_raw #{lead.id} ({lead.source or '-'})", actor=actor))
+                       body=f"นำเข้าจาก leads_raw #{lead.id} ({lead.source or '-'}) · {STAGE_LABEL[customer.stage]}",
+                       actor=actor))
     lead.processed = True
     db.commit()
     return PromoteOut(customer_id=customer.id, vehicle_id=vehicle.id if vehicle else None,
                       policy_ids=policy_ids, merged=merged)
+
+
+STAGE_LABEL = {CustomerStage.new: "ลูกค้าใหม่", CustomerStage.booked: "ลูกค้าจอง", CustomerStage.existing: "ลูกค้าเก่า"}
+
+
+def set_stage(db: Session, customer: Customer, stage: CustomerStage, actor: str, note: str | None) -> bool:
+    """Move a customer to new / booked / existing and keep the change in their history."""
+    changed = customer.stage != stage
+    if not changed and not note:
+        return False
+    old = customer.stage
+    customer.stage = stage
+    body = STAGE_LABEL[stage] if old is None or not changed else f"{STAGE_LABEL[old]} → {STAGE_LABEL[stage]}"
+    if note and note.strip():
+        body += f" · {note.strip()}"
+    if customer.id is not None:
+        db.add(Interaction(customer_id=customer.id, type="stage", body=body, actor=actor))
+    return changed

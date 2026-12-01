@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session, selectinload
 from ..db import get_db
 from ..models import (
     Customer,
+    CustomerStage,
     Interaction,
     Policy,
     PolicyStatus,
@@ -27,11 +28,13 @@ from ..schemas import (
     PolicyOut,
     PolicyPatch,
     RenewIn,
+    StageIn,
     VehicleCreate,
     VehicleIn,
     VehicleOut,
 )
 from ..services import policies as pol
+from ..services.promote import set_stage
 from ..services.stats import compute_stats
 from ..settings import get_settings
 from ..timeutil import local_today
@@ -137,10 +140,22 @@ def stats(live: bool = False, db: Session = Depends(get_db)):
 
 
 # ---------------------------------------------------------------- customers
+@router.get("/customers/counts")
+def customer_counts(db: Session = Depends(get_db)):
+    """How many customers in each group, for the tabs on the customers page."""
+    counts = {s.value: 0 for s in CustomerStage}
+    for stage, n in db.execute(select(Customer.stage, func.count(Customer.id)).group_by(Customer.stage)):
+        counts[stage.value] = n
+    return {**counts, "all": sum(counts.values())}
+
+
 @router.get("/customers")
-def list_customers(q: str | None = None, limit: int = 100, offset: int = 0, db: Session = Depends(get_db)):
+def list_customers(q: str | None = None, stage: CustomerStage | None = None, limit: int = 100, offset: int = 0,
+                   db: Session = Depends(get_db)):
     """Newest first. Each row adds the latest activity (test-drive request, call note...) and car count."""
     stmt = select(Customer).order_by(Customer.id.desc()).limit(min(limit, 500)).offset(offset)
+    if stage is not None:
+        stmt = stmt.where(Customer.stage == stage)
     if q:
         like = f"%{q.strip()}%"
         phone = normalize_phone(q)
@@ -200,13 +215,17 @@ def get_customer(customer_id: int, db: Session = Depends(get_db)):
 
 
 @router.patch("/customers/{customer_id}", response_model=CustomerOut)
-def patch_customer(customer_id: int, body: CustomerPatch, db: Session = Depends(get_db)):
+def patch_customer(customer_id: int, body: CustomerPatch, db: Session = Depends(get_db),
+                   actor: str = Depends(require_admin)):
     c = _get(db, Customer, customer_id)
     data = body.model_dump(exclude_unset=True)
     if "phone" in data:
         data["phone"] = normalize_phone(data["phone"])
+    stage = data.pop("stage", None)
     for k, v in data.items():
         setattr(c, k, v)
+    if stage is not None:
+        set_stage(db, c, stage, actor, note=None)
     _commit(db)
     return c
 
@@ -216,6 +235,16 @@ def delete_customer(customer_id: int, db: Session = Depends(get_db)):
     db.delete(_get(db, Customer, customer_id))
     _commit(db)
     return Response(status_code=204)
+
+
+@router.post("/customers/{customer_id}/stage", response_model=CustomerOut)
+def change_stage(customer_id: int, body: StageIn, db: Session = Depends(get_db),
+                 actor: str = Depends(require_admin)):
+    """ลูกค้าใหม่ / ลูกค้าจอง / ลูกค้าเก่า, with an optional note (e.g. booking details) kept in history."""
+    c = _get(db, Customer, customer_id)
+    set_stage(db, c, body.stage, actor, body.note)
+    _commit(db)
+    return c
 
 
 class InteractionIn(BaseModel):
@@ -244,12 +273,15 @@ def list_vehicles(customer_id: int | None = None, db: Session = Depends(get_db))
 
 
 @router.post("/vehicles", response_model=VehicleOut, status_code=201)
-def create_vehicle(body: VehicleCreate, db: Session = Depends(get_db)):
-    _get(db, Customer, body.customer_id)
+def create_vehicle(body: VehicleCreate, db: Session = Depends(get_db), actor: str = Depends(require_admin)):
+    customer = _get(db, Customer, body.customer_id)
     v = Vehicle(**{**body.model_dump(), "vin": (body.vin or "").strip().upper() or None})
     db.add(v)
     db.flush()
     pol.ensure_estimated_policies(db, v)
+    # a car in the system means they took delivery: ลูกค้าใหม่/ลูกค้าจอง -> ลูกค้าเก่า
+    set_stage(db, customer, CustomerStage.existing, actor,
+              note=f"รับรถ {v.model or ''} {v.plate or ''}".strip() if customer.stage != CustomerStage.existing else None)
     _commit(db)
     return v
 

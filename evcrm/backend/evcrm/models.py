@@ -83,6 +83,12 @@ def purpose_for_kind(kind: PolicyKind) -> ConsentPurpose:
     return ConsentPurpose.service if kind in SERVICE_KINDS else ConsentPurpose.marketing
 
 
+class CustomerStage(str, enum.Enum):
+    new = "new"            # ลูกค้าใหม่: สนใจ / ขอทดลองขับ / สอบถาม
+    booked = "booked"      # ลูกค้าจอง: จองรถแล้ว รอรับรถ
+    existing = "existing"  # ลูกค้าเก่า: มีรถแล้ว (ดูแลต่อประกัน / เข้าศูนย์)
+
+
 class LeadRaw(Base):
     """Staging for messy legacy data: text only, no validation, never blocks import."""
 
@@ -103,6 +109,10 @@ class Customer(Base):
     line_user_id: Mapped[str | None] = mapped_column(String(64), unique=True)
     address: Mapped[str | None] = mapped_column(Text)
     note: Mapped[str | None] = mapped_column(Text)
+    stage: Mapped[CustomerStage] = mapped_column(
+        _enum(CustomerStage, "customer_stage"), default=CustomerStage.new,
+        server_default=CustomerStage.new.value, index=True,
+    )
     created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     vehicles: Mapped[list[Vehicle]] = relationship(back_populates="customer", cascade="all, delete-orphan")

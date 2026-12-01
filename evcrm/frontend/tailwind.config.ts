@@ -2,7 +2,7 @@ import type { Config } from "tailwindcss";
 
 // Tokens: see DESIGN.md. Use these names in components, never raw hex values.
 export default {
-  content: ["./app/**/*.{ts,tsx}", "./components/**/*.{ts,tsx}"],
+  content: ["./app/**/*.{ts,tsx}", "./components/**/*.{ts,tsx}", "./lib/**/*.{ts,tsx}"],
   theme: {
     extend: {
       colors: {

@@ -88,20 +88,20 @@ npm run dev                     # http://localhost:3000 (ส่ง /api แล�
 เข้าเซิร์ฟเวอร์ในฐานะ root (DigitalOcean: กด Console ในหน้า droplet) แล้ววาง:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/witsanuspb-lab/-Born-tech/claude/vibrant-turing-jg1hs9/evcrm/deploy/install.sh -o install.sh && EVCRM_DOMAIN=zeekr-pach.online bash install.sh
+curl -fsSL https://raw.githubusercontent.com/witsanuspb-lab/-Born-tech/claude/vibrant-turing-jg1hs9/evcrm/deploy/install.sh -o install.sh && EVCRM_DOMAIN=zeekr-pach.borntech.online bash install.sh
 ```
 
 DNS ที่ต้องตั้งก่อน (ที่ผู้ให้บริการโดเมน): A record `@` และ `www` ชี้ไปที่ IP ของเซิร์ฟเวอร์
-(`www.zeekr-pach.online` จะ redirect ไป `zeekr-pach.online` อัตโนมัติ)
+(`www.zeekr-pach.borntech.online` จะ redirect ไป `zeekr-pach.borntech.online` อัตโนมัติ)
 
 สคริปต์จะถามชื่อโดเมนและเบอร์ร้าน สร้างรหัสฐานข้อมูลและรหัสหลังร้านให้เอง ติดตั้ง Docker เปิดเว็บ
 ขอใบรับรอง HTTPS อัตโนมัติ และตั้ง cron ส่งเตือน 08:00 ทุกวัน — ตอนจบจะแสดงรหัสเข้าหลังร้าน ให้จดไว้
 รันซ้ำเมื่อไหร่ก็ได้เพื่ออัปเดตเป็นโค้ดล่าสุด (ไฟล์ `.env` เดิมจะไม่ถูกแตะ)
 
-### ถ้าโดเมนอยู่ที่ Cloudflare (zeekr-pach.online)
+### ถ้าโดเมนอยู่ที่ Cloudflare (zeekr-pach.borntech.online)
 
 1. **DNS → Records**: เพิ่ม A `@` และ A `www` ชี้ไปที่ IP ของเซิร์ฟเวอร์
-   ตั้ง Proxy status เป็น **DNS only (เมฆสีเทา)** ไว้ก่อน จนรันสคริปต์ติดตั้งเสร็จและเปิด https://zeekr-pach.online ได้
+   ตั้ง Proxy status เป็น **DNS only (เมฆสีเทา)** ไว้ก่อน จนรันสคริปต์ติดตั้งเสร็จและเปิด https://zeekr-pach.borntech.online ได้
 2. ถ้าจะเปิด Proxy (เมฆสีส้ม) ทีหลัง: **SSL/TLS → Overview** ตั้งเป็น **Full (strict)** ก่อน
    (ห้ามใช้ Flexible: จะวน redirect ไม่สิ้นสุด) แล้วค่อยเปลี่ยนเมฆเป็นสีส้ม
 3. ใช้ Proxy แล้ว IP ลูกค้าในบันทึกความยินยอม PDPA ยังถูกต้อง: `Caddyfile` เชื่อเฉพาะ IP ของ Cloudflare
@@ -121,8 +121,9 @@ DNS ที่ต้องตั้งก่อน (ที่ผู้ให้�
 2. ปิด Sleep: Windows → Settings → System → Power → Sleep = *Never* / Mac → System Settings → Energy → *Prevent automatic sleeping*
 3. **สร้าง Tunnel ใน Cloudflare:** Zero Trust → Networks → Tunnels → *Create a tunnel* → Cloudflared
    → ตั้งชื่อ `zeekr-pach` → เลือก **Docker** → คัดลอก token (ข้อความยาวหลัง `--token`)
-   → แท็บ *Public Hostnames* เพิ่ม 2 รายการ: `zeekr-pach.online` และ `www.zeekr-pach.online` → Service **HTTP** → `caddy:80`
-   (ถ้ามี A record ของ `@` หรือ `www` อยู่แล้วใน DNS ให้ลบก่อน — Cloudflare จะสร้าง record ของ Tunnel ให้เอง)
+   → แท็บ *Public Hostnames* Subdomain `zeekr-pach` · Domain `borntech.online` → Service **HTTP** → `caddy:80` (แบบเดียวกับ `cmms.borntech.online`)
+   (ถ้ามี record ชื่อ `zeekr-pach` อยู่แล้วใน DNS ให้ลบก่อน — Cloudflare จะสร้าง record ของ Tunnel ให้เอง;
+   ไม่ต้องทำ `www.` สำหรับ subdomain: ใบรับรองฟรีของ Cloudflare ไม่ครอบคลุมชื่อชั้นที่สอง)
 4. **วางคำสั่งเดียว** — ดาวน์โหลดโค้ด สร้างไฟล์ตั้งค่า (ถามโดเมน เบอร์ร้าน token) และเปิดเว็บให้เอง:
    - Windows: เปิด **PowerShell** แล้ววาง
      ```

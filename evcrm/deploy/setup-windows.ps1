@@ -54,7 +54,7 @@ Write-Host "Code is in $App"
 
 if (-not (Test-Path $envFile)) {
     Step "Creating the settings file (.env)"
-    Write-Host "It asks for the domain (press Enter for zeekr-pach.online), the shop phone, and the Cloudflare Tunnel token."
+    Write-Host "It asks for the domain (press Enter for zeekr-pach.borntech.online), the shop phone, and the Cloudflare Tunnel token."
     docker run --rm -it -v "${App}:/app" -w /app python:3.12-slim sh -c "pip install -q --root-user-action=ignore bcrypt && python deploy/make_env.py"
     if (-not (Test-Path $envFile)) {
         Write-Host "No .env was created, stopping. Run this script again when the tunnel token is ready." -ForegroundColor Yellow

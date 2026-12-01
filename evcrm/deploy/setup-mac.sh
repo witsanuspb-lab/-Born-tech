@@ -43,7 +43,7 @@ echo "Code is in $APP"
 
 if [ ! -f .env ]; then
   step "Creating the settings file (.env)"
-  echo "It asks for the domain (press Enter for zeekr-pach.online), the shop phone, and the Cloudflare Tunnel token."
+  echo "It asks for the domain (press Enter for zeekr-pach.borntech.online), the shop phone, and the Cloudflare Tunnel token."
   docker run --rm -it -v "$APP:/app" -w /app python:3.12-slim \
     sh -c "pip install -q --root-user-action=ignore bcrypt && python deploy/make_env.py" </dev/tty
   [ -f .env ] || { echo "No .env was created. Run again when the tunnel token is ready."; exit 1; }

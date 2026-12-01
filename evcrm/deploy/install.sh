@@ -6,7 +6,7 @@
 #   curl -fsSL https://raw.githubusercontent.com/witsanuspb-lab/-Born-tech/claude/vibrant-turing-jg1hs9/evcrm/deploy/install.sh -o install.sh
 #   bash install.sh
 # or with the answers given up front (no questions asked):
-#   EVCRM_DOMAIN=zeekr-pach.online EVCRM_SHOP_PHONE=02-xxx-xxxx bash install.sh
+#   EVCRM_DOMAIN=zeekr-pach.borntech.online EVCRM_SHOP_PHONE=02-xxx-xxxx bash install.sh
 #
 # What it does: timezone Asia/Bangkok, swap (small servers), Docker, firewall 22/80/443,
 # downloads the code to /opt/born-tech, writes evcrm/.env (asks for domain + shop phone,
@@ -70,7 +70,7 @@ cd "$APP"
 if [ ! -f .env ]; then
   say "Shop settings (press Enter to skip optional ones)"
   DOMAIN="${EVCRM_DOMAIN:-}"
-  [ -n "$DOMAIN" ] || DOMAIN=$(ask "Domain for the website, e.g. zeekr-pach.online (no https://)")
+  [ -n "$DOMAIN" ] || DOMAIN=$(ask "Domain for the website, e.g. zeekr-pach.borntech.online (no https://)")
   DOMAIN="${DOMAIN#https://}"; DOMAIN="${DOMAIN#http://}"; DOMAIN="${DOMAIN%%/*}"; DOMAIN="${DOMAIN#www.}"
   [ -n "$DOMAIN" ] || { echo "A domain is required for HTTPS"; exit 1; }
   SHOP_PHONE="${EVCRM_SHOP_PHONE-}"

@@ -14,6 +14,7 @@ admin passwords and the admin password hash Caddy needs. Never overwrites an exi
 from __future__ import annotations
 
 import getpass
+import os
 import re
 import secrets
 import string
@@ -66,9 +67,19 @@ def main() -> int:
         print(f".env already exists at {env_path} - not touching it. Delete it first to start over.")
         return 1
     template = (HERE / ".env.example").read_text(encoding="utf-8")
-    domain = input("Domain [zeekr-pach.borntech.online]: ").strip() or "zeekr-pach.borntech.online"
-    phone = input("Shop phone shown on the website (optional): ")
-    token = getpass.getpass("Cloudflare Tunnel token (paste, it stays hidden): ").strip()
+    # Non-interactive use (an assistant or script running it): EVCRM_DOMAIN, EVCRM_SHOP_PHONE,
+    # EVCRM_TUNNEL_TOKEN. Anything not given is asked for when a keyboard is attached.
+    interactive = sys.stdin.isatty()
+    domain = os.environ.get("EVCRM_DOMAIN") or (
+        interactive and input("Domain [zeekr-pach.borntech.online]: ").strip()) or "zeekr-pach.borntech.online"
+    phone = os.environ.get("EVCRM_SHOP_PHONE")
+    if phone is None:
+        phone = input("Shop phone shown on the website (optional): ") if interactive else ""
+    token = os.environ.get("EVCRM_TUNNEL_TOKEN", "").strip()
+    if not token and interactive:
+        token = getpass.getpass("Cloudflare Tunnel token (paste, it stays hidden): ").strip()
+    # people often paste the whole "cloudflared ... --token eyJ..." / "service install eyJ..." line
+    token = token.split()[-1] if token else token
     if not token:
         print("A tunnel token is required (Cloudflare Zero Trust > Networks > Tunnels).")
         return 1

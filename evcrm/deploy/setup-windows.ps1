@@ -55,11 +55,27 @@ Write-Host "Code is in $App"
 if (-not (Test-Path $envFile)) {
     Step "Creating the settings file (.env)"
     Write-Host "It asks for the domain (press Enter for zeekr-pach.borntech.online), the shop phone, and the Cloudflare Tunnel token."
-    docker run --rm -it -v "${App}:/app" -w /app python:3.12-slim sh -c "pip install -q --root-user-action=ignore bcrypt && python deploy/make_env.py"
+    $cmd = "pip install -q --root-user-action=ignore bcrypt && python deploy/make_env.py"
+    if ($env:EVCRM_TUNNEL_TOKEN) {
+        # non-interactive (e.g. run by an assistant): answers come from EVCRM_* variables
+        docker run --rm -e EVCRM_TUNNEL_TOKEN -e EVCRM_DOMAIN -e EVCRM_SHOP_PHONE -v "${App}:/app" -w /app python:3.12-slim sh -c $cmd
+    } else {
+        docker run --rm -it -v "${App}:/app" -w /app python:3.12-slim sh -c $cmd
+    }
     if (-not (Test-Path $envFile)) {
         Write-Host "No .env was created, stopping. Run this script again when the tunnel token is ready." -ForegroundColor Yellow
         return
     }
+}
+
+# a cloudflared started by hand (docker run ... tunnel run) for the same tunnel would take half the
+# traffic and answer 502: stop it, the stack runs its own cloudflared next to caddy
+$strays = docker ps -q --filter "ancestor=cloudflare/cloudflared:latest" --filter "label=com.docker.compose.project=evcrm" 2>$null
+$all = docker ps -q --filter "ancestor=cloudflare/cloudflared:latest" 2>$null
+$standalone = @($all | Where-Object { $strays -notcontains $_ })
+if ($standalone.Count -gt 0) {
+    Step "Stopping cloudflared containers started by hand (they would split the tunnel traffic)"
+    docker stop $standalone | Out-Null
 }
 
 Step "Building and starting the website (first time: 5-10 minutes)"

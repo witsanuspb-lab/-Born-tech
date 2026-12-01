@@ -1,0 +1,20 @@
+# Home / office computer behind Cloudflare Tunnel (docker-compose.tunnel.yml).
+# Cloudflare terminates HTTPS and cloudflared forwards plain HTTP to this Caddy over the
+# private compose network; Caddy publishes no ports at all.
+{
+	auto_https off
+	servers {
+		# only cloudflared (a container on the private network) can reach us; it passes
+		# Cloudflare's CF-Connecting-IP, which Cloudflare sets itself and clients can't forge
+		trusted_proxies static private_ranges
+		client_ip_headers CF-Connecting-IP
+	}
+}
+
+:80 {
+	# www.<domain> -> <domain>
+	@www host www.{$DOMAIN}
+	redir @www https://{$DOMAIN}{uri} permanent
+
+	import Caddyfile.routes
+}

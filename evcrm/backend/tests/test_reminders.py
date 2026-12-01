@@ -219,3 +219,31 @@ def test_worker_cli_dry_run(engine, db, capsys):
     make(db)
     assert main(["run", "--dry-run", "--date", TODAY.isoformat()]) == 0
     assert db.query(Reminder).count() == 0
+
+
+def test_daemon_schedule():
+    import datetime as dt
+    from zoneinfo import ZoneInfo
+    from evcrm.worker import next_run_at
+    bkk = ZoneInfo("Asia/Bangkok")
+    at = dt.time(8, 0)
+    assert next_run_at(dt.datetime(2026, 12, 1, 7, 59, tzinfo=bkk), at) == dt.datetime(2026, 12, 1, 8, 0, tzinfo=bkk)
+    assert next_run_at(dt.datetime(2026, 12, 1, 8, 0, tzinfo=bkk), at) == dt.datetime(2026, 12, 2, 8, 0, tzinfo=bkk)
+    assert next_run_at(dt.datetime(2026, 12, 31, 23, 0, tzinfo=bkk), at) == dt.datetime(2027, 1, 1, 8, 0, tzinfo=bkk)
+
+
+def test_daemon_runs_at_time_and_survives_errors(monkeypatch):
+    import datetime as dt
+    from zoneinfo import ZoneInfo
+    from evcrm import worker
+    clock = [dt.datetime(2026, 12, 1, 7, 50, tzinfo=ZoneInfo("Asia/Bangkok"))]
+    calls = []
+
+    def fake_main(argv):
+        calls.append(clock[0])
+        raise RuntimeError("provider down")  # must not kill the daemon
+
+    monkeypatch.setattr(worker, "main", fake_main)
+    sleep = lambda s: clock.__setitem__(0, clock[0] + dt.timedelta(seconds=s))
+    worker.daemon(dt.time(8, 0), sleep=sleep, now_fn=lambda: clock[0], max_runs=2)
+    assert [c.strftime("%m-%d %H:%M") for c in calls] == ["12-01 08:00", "12-02 08:00"]

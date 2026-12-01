@@ -109,6 +109,40 @@ DNS ที่ต้องตั้งก่อน (ที่ผู้ให้�
 4. LINE webhook (`/line/webhook`) ใช้ได้ทั้งสองแบบ — ถ้าเปิด Bot Fight Mode / Under Attack mode แล้ว LINE กด Verify
    ไม่ผ่าน ให้สร้าง WAF rule ยกเว้น path `/line/webhook`
 
+## ใช้คอมที่บ้าน/ร้านเป็นเซิร์ฟเวอร์ (ฟรี ผ่าน Cloudflare Tunnel)
+
+ไม่ต้องมี IP สาธารณะ ไม่ต้องเปิดพอร์ตที่เราเตอร์ — Cloudflare ทำ HTTPS แล้วส่งต่อเข้าคอมผ่าน Tunnel
+ใช้ได้ทั้ง Windows, Mac และ Linux
+
+**ข้อควรรู้:** คอมต้องเปิดตลอด 24 ชม. และห้ามเข้าโหมด Sleep / ไฟดับหรือเน็ตหลุด = เว็บล่มชั่วคราว
+(ระบบกลับมาเองเมื่อคอมเปิดใหม่ ถ้าตั้งให้ Docker Desktop เปิดอัตโนมัติตอนล็อกอิน)
+
+1. ติดตั้ง **Docker Desktop** และใน Settings → General ติ๊ก *Start Docker Desktop when you sign in*
+2. ปิด Sleep: Windows → Settings → System → Power → Sleep = *Never* / Mac → System Settings → Energy → *Prevent automatic sleeping*
+3. ดาวน์โหลดโค้ด: https://github.com/witsanuspb-lab/-Born-tech → เลือก branch `claude/vibrant-turing-jg1hs9`
+   → Code → Download ZIP → แตกไฟล์ แล้วเปิด PowerShell (Windows) หรือ Terminal (Mac) ในโฟลเดอร์ `evcrm`
+4. **สร้าง Tunnel ใน Cloudflare:** Zero Trust → Networks → Tunnels → *Create a tunnel* → Cloudflared
+   → ตั้งชื่อ `borntech` → เลือก **Docker** → คัดลอก token (ข้อความยาวหลัง `--token`)
+   → แท็บ *Public Hostnames* เพิ่ม 2 รายการ: `borntech.online` และ `www.borntech.online` → Service **HTTP** → `caddy:80`
+   (ถ้ามี A record ของ `@` หรือ `www` อยู่แล้วใน DNS ให้ลบก่อน — Cloudflare จะสร้าง record ของ Tunnel ให้เอง)
+5. สร้างไฟล์ตั้งค่า (ถามโดเมน เบอร์ร้าน และ token แล้วสร้างรหัสผ่านให้เอง — จดรหัสหลังร้านที่แสดงตอนจบ):
+   - Windows (PowerShell):
+     ```
+     docker run --rm -it -v "${PWD}:/app" -w /app python:3.12-slim sh -c "pip install -q bcrypt && python deploy/make_env.py"
+     ```
+   - Mac / Linux:
+     ```bash
+     docker run --rm -it -v "$PWD:/app" -w /app python:3.12-slim sh -c "pip install -q bcrypt && python deploy/make_env.py"
+     ```
+6. เปิดระบบ (ครั้งแรกประมาณ 5–10 นาที):
+   ```bash
+   docker compose -f docker-compose.yml -f docker-compose.tunnel.yml up -d --build
+   ```
+7. เปิด https://borntech.online — หลังร้านที่ https://borntech.online/admin
+
+ตัวส่งเตือน 08:00 อยู่ใน container `worker` (ไม่ต้องตั้ง cron) · อัปเดตโค้ด: ดาวน์โหลด ZIP ใหม่ทับ
+(เก็บไฟล์ `.env` เดิมไว้) แล้วรันข้อ 6 ซ้ำ
+
 ## ติดตั้งบน DigitalOcean droplet
 
 1. สร้าง droplet Ubuntu, ติดตั้ง Docker + compose plugin

@@ -1,0 +1,36 @@
+# Run on a home / office computer (Docker Desktop on Windows or Mac, or any Linux box)
+# behind Cloudflare Tunnel: no public IP, no router port-forwarding, Cloudflare does HTTPS.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.tunnel.yml up -d --build
+#
+# Needs CLOUDFLARE_TUNNEL_TOKEN in .env (Cloudflare Zero Trust > Networks > Tunnels).
+# In the tunnel's Public Hostnames point borntech.online and www.borntech.online to  http://caddy:80
+services:
+  caddy:
+    ports: !reset []            # nothing is exposed on the computer; only cloudflared talks to Caddy
+    volumes: !override
+      - ./Caddyfile.tunnel:/etc/caddy/Caddyfile:ro
+      - ./Caddyfile.routes:/etc/caddy/Caddyfile.routes:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?set CLOUDFLARE_TUNNEL_TOKEN in .env}
+    depends_on:
+      - caddy
+
+  # Windows / Docker Desktop has no cron: this container sends the reminders every day at 08:00
+  worker:
+    build: ./backend
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-evcrm}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-evcrm}
+    command: ["python", "-m", "evcrm.worker", "daemon", "--at", "08:00"]
+    depends_on:
+      db:
+        condition: service_healthy

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from fastapi import FastAPI
 
-from .api import admin_leads
+from .api import admin, admin_leads
 from .settings import get_settings
 
 
@@ -18,6 +18,7 @@ def create_app() -> FastAPI:
         return {"status": "ok"}
 
     app.include_router(admin_leads.router)
+    app.include_router(admin.router)
 
     return app
 

@@ -42,7 +42,7 @@ def password(n: int) -> str:
 
 
 def build_env(template: str, domain: str, phone: str, token: str, admin_pass: str, pg_pass: str,
-              hash_fn=bcrypt_hash) -> str:
+              hash_fn=bcrypt_hash, shop_name: str | None = None) -> str:
     domain = normalize_domain(domain)
     values = {
         "APP_ENV": "production",
@@ -56,6 +56,8 @@ def build_env(template: str, domain: str, phone: str, token: str, admin_pass: st
         "EMAIL_FROM": f"noreply@{domain}",
         "CLOUDFLARE_TUNNEL_TOKEN": token.strip(),
     }
+    if shop_name:
+        values["SHOP_NAME"] = values["EMAIL_FROM_NAME"] = shop_name.strip()
     for k, v in values.items():
         template = set_env(template, k, v)
     return template
@@ -114,7 +116,8 @@ def main() -> int:
         print("A tunnel token is required (Cloudflare Zero Trust > Networks > Tunnels).")
         return 1
     admin_pass = password(16)
-    env_path.write_text(build_env(template, domain, phone, token, admin_pass, password(32)), encoding="utf-8")
+    env_path.write_text(build_env(template, domain, phone, token, admin_pass, password(32),
+                                  shop_name=os.environ.get("EVCRM_SHOP_NAME")), encoding="utf-8")
     print(f"\nWrote {env_path}")
     print(f"Admin login:  admin / {admin_pass}   <- write this down now (it is also in .env)")
     return 0

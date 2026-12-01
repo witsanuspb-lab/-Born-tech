@@ -8,7 +8,7 @@ import { groupModels, headline, type Trim } from "@/components/site/catalog";
 export const dynamic = "force-dynamic";
 
 // Shop facts come from the environment (see .env.example). Empty = not shown.
-const SHOP = process.env.SHOP_NAME || "BORN TECH EV";
+const SHOP = process.env.SHOP_NAME || "ZEEKR SRINAKARIN BY PACH";
 const PHONE = process.env.SHOP_PHONE || "";
 const LINE_URL = process.env.LINE_ADD_URL || "";
 const ADDRESS = process.env.SHOP_ADDRESS || "";

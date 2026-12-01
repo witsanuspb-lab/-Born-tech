@@ -9,7 +9,7 @@ import "@fontsource/ibm-plex-sans-thai/600.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: process.env.SHOP_NAME || "BORN TECH EV",
+  title: process.env.SHOP_NAME || "ZEEKR SRINAKARIN BY PACH",
   description: "รถยนต์ไฟฟ้า ทดลองขับ และบริการหลังการขาย",
 };
 

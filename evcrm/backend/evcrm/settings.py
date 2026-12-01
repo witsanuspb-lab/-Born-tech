@@ -13,7 +13,7 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+psycopg://evcrm:evcrm@localhost:5432/evcrm"
     timezone: str = "Asia/Bangkok"
     public_base_url: str = "http://localhost:3000"
-    shop_name: str = "BORN TECH EV"
+    shop_name: str = "ZEEKR SRINAKARIN BY PACH"
     shop_phone: str = ""
     shop_hours: str = ""  # e.g. "ทุกวัน 9:00–18:00"; shown in LINE replies when set
 
@@ -40,7 +40,7 @@ class Settings(BaseSettings):
     email_provider: str = ""  # resend | brevo | "" (disabled)
     email_api_key: str = ""
     email_from: str = "noreply@example.com"
-    email_from_name: str = "BORN TECH EV"
+    email_from_name: str = "ZEEKR SRINAKARIN BY PACH"
     email_reply_to: str = ""
 
     # Optional SMS gateway for OTP / sms channel: POST {"to","message"} JSON

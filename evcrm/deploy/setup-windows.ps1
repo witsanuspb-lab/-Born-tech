@@ -80,7 +80,7 @@ if (-not (Test-Path $envFile)) {
         if ($plain -like 'eyJ*') { $env:EVCRM_TUNNEL_TOKEN = $plain }
         else { Write-Host "That is not a tunnel token (it starts with eyJ). Copy it again from Cloudflare > Tunnels > zeekr-pach and paste." -ForegroundColor Yellow }
     }
-    docker run --rm -e EVCRM_TUNNEL_TOKEN -e EVCRM_DOMAIN -e EVCRM_SHOP_PHONE -v "${App}:/app" -w /app python:3.12-slim sh -c "pip install -q --root-user-action=ignore --disable-pip-version-check bcrypt && python deploy/make_env.py"
+    docker run --rm -e EVCRM_TUNNEL_TOKEN -e EVCRM_DOMAIN -e EVCRM_SHOP_PHONE -e EVCRM_SHOP_NAME -v "${App}:/app" -w /app python:3.12-slim sh -c "pip install -q --root-user-action=ignore --disable-pip-version-check bcrypt && python deploy/make_env.py"
     Remove-Item Env:EVCRM_TUNNEL_TOKEN -ErrorAction SilentlyContinue
     if (-not (Test-Path $envFile)) {
         Write-Host "No .env was created, stopping. Run this script again when the tunnel token is ready." -ForegroundColor Yellow
@@ -96,6 +96,14 @@ $standalone = @($all | Where-Object { $strays -notcontains $_ })
 if ($standalone.Count -gt 0) {
     Step "Stopping cloudflared containers started by hand (they would split the tunnel traffic)"
     docker stop $standalone | Out-Null
+}
+
+if ($env:EVCRM_SHOP_NAME -and (Test-Path $envFile)) {
+    Step "Shop name: $($env:EVCRM_SHOP_NAME)"
+    $lines = [IO.File]::ReadAllLines($envFile) | ForEach-Object {
+        if ($_ -match '^(SHOP_NAME|EMAIL_FROM_NAME)=') { "$($Matches[1])=$($env:EVCRM_SHOP_NAME)" } else { $_ }
+    }
+    [IO.File]::WriteAllLines($envFile, $lines, (New-Object Text.UTF8Encoding $false))
 }
 
 Step "Building and starting the website (first time: 5-10 minutes)"

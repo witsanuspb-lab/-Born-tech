@@ -46,7 +46,7 @@ if [ ! -f .env ]; then
   echo "It asks for the domain (press Enter for zeekr-pach.borntech.online), the shop phone, and the Cloudflare Tunnel token."
   CMD="pip install -q --root-user-action=ignore bcrypt && python deploy/make_env.py"
   if [ -n "${EVCRM_TUNNEL_TOKEN:-}" ]; then   # non-interactive: answers from EVCRM_* variables
-    docker run --rm -e EVCRM_TUNNEL_TOKEN -e EVCRM_DOMAIN -e EVCRM_SHOP_PHONE -v "$APP:/app" -w /app python:3.12-slim sh -c "$CMD"
+    docker run --rm -e EVCRM_TUNNEL_TOKEN -e EVCRM_DOMAIN -e EVCRM_SHOP_PHONE -e EVCRM_SHOP_NAME -v "$APP:/app" -w /app python:3.12-slim sh -c "$CMD"
   else
     docker run --rm -it -v "$APP:/app" -w /app python:3.12-slim sh -c "$CMD" </dev/tty
   fi
@@ -58,6 +58,17 @@ ours=$(docker ps -q --filter "ancestor=cloudflare/cloudflared:latest" --filter "
 for c in $(docker ps -q --filter "ancestor=cloudflare/cloudflared:latest" || true); do
   case " $ours " in *" $c "*) ;; *) step "Stopping a cloudflared container started by hand ($c)"; docker stop "$c" >/dev/null ;; esac
 done
+
+if [ -n "${EVCRM_SHOP_NAME:-}" ] && [ -f .env ]; then
+  step "Shop name: $EVCRM_SHOP_NAME"
+  python3 - "$EVCRM_SHOP_NAME" <<'PY'
+import re, sys
+name = sys.argv[1]
+s = open(".env", encoding="utf-8").read()
+s = re.sub(r"^(SHOP_NAME|EMAIL_FROM_NAME)=.*$", lambda m: f"{m.group(1)}={name}", s, flags=re.M)
+open(".env", "w", encoding="utf-8").write(s)
+PY
+fi
 
 step "Building and starting the website (first time: 5-10 minutes)"
 "${COMPOSE[@]}" up -d --build

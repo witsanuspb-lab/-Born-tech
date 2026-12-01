@@ -63,3 +63,11 @@ def settings():
     s = get_settings()
     yield s
     get_settings.cache_clear()
+
+
+@pytest.fixture
+def client(engine):
+    from fastapi.testclient import TestClient
+
+    from evcrm.main import create_app
+    return TestClient(create_app())

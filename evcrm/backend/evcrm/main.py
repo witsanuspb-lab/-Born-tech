@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from fastapi import FastAPI
 
+from .api import admin_leads
 from .settings import get_settings
 
 
@@ -15,6 +16,8 @@ def create_app() -> FastAPI:
     @app.get("/health")
     def health() -> dict[str, str]:
         return {"status": "ok"}
+
+    app.include_router(admin_leads.router)
 
     return app
 

@@ -14,10 +14,10 @@ spec.loader.exec_module(make_env)
 
 def test_build_env_from_example():
     tpl = (ROOT / ".env.example").read_text(encoding="utf-8")
-    out = make_env.build_env(tpl, "https://www.borntech.online/", "02-111-2222", " tok123 \n",
+    out = make_env.build_env(tpl, "https://www.zeekr-pach.online/", "02-111-2222", " tok123 \n",
                              "AdminPass123", "pg-secret")
     env = dict(line.split("=", 1) for line in out.splitlines() if "=" in line and not line.startswith("#"))
-    assert env["DOMAIN"] == "borntech.online" and env["PUBLIC_BASE_URL"] == "https://borntech.online"
+    assert env["DOMAIN"] == "zeekr-pach.online" and env["PUBLIC_BASE_URL"] == "https://zeekr-pach.online"
     assert env["APP_ENV"] == "production" and env["POSTGRES_PASSWORD"] == "pg-secret"
     assert env["CLOUDFLARE_TUNNEL_TOKEN"] == "tok123" and env["SHOP_PHONE"] == "02-111-2222"
     h = env["ADMIN_PASSWORD_HASH"]

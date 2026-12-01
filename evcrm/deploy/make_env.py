@@ -66,7 +66,7 @@ def main() -> int:
         print(f".env already exists at {env_path} - not touching it. Delete it first to start over.")
         return 1
     template = (HERE / ".env.example").read_text(encoding="utf-8")
-    domain = input("Domain [borntech.online]: ").strip() or "borntech.online"
+    domain = input("Domain [zeekr-pach.online]: ").strip() or "zeekr-pach.online"
     phone = input("Shop phone shown on the website (optional): ")
     token = getpass.getpass("Cloudflare Tunnel token (paste, it stays hidden): ").strip()
     if not token:

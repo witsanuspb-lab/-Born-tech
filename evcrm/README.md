@@ -88,20 +88,20 @@ npm run dev                     # http://localhost:3000 (ส่ง /api แล�
 เข้าเซิร์ฟเวอร์ในฐานะ root (DigitalOcean: กด Console ในหน้า droplet) แล้ววาง:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/witsanuspb-lab/-Born-tech/claude/vibrant-turing-jg1hs9/evcrm/deploy/install.sh -o install.sh && EVCRM_DOMAIN=borntech.online bash install.sh
+curl -fsSL https://raw.githubusercontent.com/witsanuspb-lab/-Born-tech/claude/vibrant-turing-jg1hs9/evcrm/deploy/install.sh -o install.sh && EVCRM_DOMAIN=zeekr-pach.online bash install.sh
 ```
 
 DNS ที่ต้องตั้งก่อน (ที่ผู้ให้บริการโดเมน): A record `@` และ `www` ชี้ไปที่ IP ของเซิร์ฟเวอร์
-(`www.borntech.online` จะ redirect ไป `borntech.online` อัตโนมัติ)
+(`www.zeekr-pach.online` จะ redirect ไป `zeekr-pach.online` อัตโนมัติ)
 
 สคริปต์จะถามชื่อโดเมนและเบอร์ร้าน สร้างรหัสฐานข้อมูลและรหัสหลังร้านให้เอง ติดตั้ง Docker เปิดเว็บ
 ขอใบรับรอง HTTPS อัตโนมัติ และตั้ง cron ส่งเตือน 08:00 ทุกวัน — ตอนจบจะแสดงรหัสเข้าหลังร้าน ให้จดไว้
 รันซ้ำเมื่อไหร่ก็ได้เพื่ออัปเดตเป็นโค้ดล่าสุด (ไฟล์ `.env` เดิมจะไม่ถูกแตะ)
 
-### ถ้าโดเมนอยู่ที่ Cloudflare (borntech.online อยู่ที่นี่)
+### ถ้าโดเมนอยู่ที่ Cloudflare (zeekr-pach.online)
 
 1. **DNS → Records**: เพิ่ม A `@` และ A `www` ชี้ไปที่ IP ของเซิร์ฟเวอร์
-   ตั้ง Proxy status เป็น **DNS only (เมฆสีเทา)** ไว้ก่อน จนรันสคริปต์ติดตั้งเสร็จและเปิด https://borntech.online ได้
+   ตั้ง Proxy status เป็น **DNS only (เมฆสีเทา)** ไว้ก่อน จนรันสคริปต์ติดตั้งเสร็จและเปิด https://zeekr-pach.online ได้
 2. ถ้าจะเปิด Proxy (เมฆสีส้ม) ทีหลัง: **SSL/TLS → Overview** ตั้งเป็น **Full (strict)** ก่อน
    (ห้ามใช้ Flexible: จะวน redirect ไม่สิ้นสุด) แล้วค่อยเปลี่ยนเมฆเป็นสีส้ม
 3. ใช้ Proxy แล้ว IP ลูกค้าในบันทึกความยินยอม PDPA ยังถูกต้อง: `Caddyfile` เชื่อเฉพาะ IP ของ Cloudflare
@@ -122,8 +122,8 @@ DNS ที่ต้องตั้งก่อน (ที่ผู้ให้�
 3. ดาวน์โหลดโค้ด: https://github.com/witsanuspb-lab/-Born-tech → เลือก branch `claude/vibrant-turing-jg1hs9`
    → Code → Download ZIP → แตกไฟล์ แล้วเปิด PowerShell (Windows) หรือ Terminal (Mac) ในโฟลเดอร์ `evcrm`
 4. **สร้าง Tunnel ใน Cloudflare:** Zero Trust → Networks → Tunnels → *Create a tunnel* → Cloudflared
-   → ตั้งชื่อ `borntech` → เลือก **Docker** → คัดลอก token (ข้อความยาวหลัง `--token`)
-   → แท็บ *Public Hostnames* เพิ่ม 2 รายการ: `borntech.online` และ `www.borntech.online` → Service **HTTP** → `caddy:80`
+   → ตั้งชื่อ `zeekr-pach` → เลือก **Docker** → คัดลอก token (ข้อความยาวหลัง `--token`)
+   → แท็บ *Public Hostnames* เพิ่ม 2 รายการ: `zeekr-pach.online` และ `www.zeekr-pach.online` → Service **HTTP** → `caddy:80`
    (ถ้ามี A record ของ `@` หรือ `www` อยู่แล้วใน DNS ให้ลบก่อน — Cloudflare จะสร้าง record ของ Tunnel ให้เอง)
 5. สร้างไฟล์ตั้งค่า (ถามโดเมน เบอร์ร้าน และ token แล้วสร้างรหัสผ่านให้เอง — จดรหัสหลังร้านที่แสดงตอนจบ):
    - Windows (PowerShell):
@@ -138,7 +138,7 @@ DNS ที่ต้องตั้งก่อน (ที่ผู้ให้�
    ```bash
    docker compose -f docker-compose.yml -f docker-compose.tunnel.yml up -d --build
    ```
-7. เปิด https://borntech.online — หลังร้านที่ https://borntech.online/admin
+7. เปิด https://zeekr-pach.online — หลังร้านที่ https://zeekr-pach.online/admin
 
 ตัวส่งเตือน 08:00 อยู่ใน container `worker` (ไม่ต้องตั้ง cron) · อัปเดตโค้ด: ดาวน์โหลด ZIP ใหม่ทับ
 (เก็บไฟล์ `.env` เดิมไว้) แล้วรันข้อ 6 ซ้ำ

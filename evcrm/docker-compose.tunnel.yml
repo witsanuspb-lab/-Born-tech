@@ -4,7 +4,7 @@
 #   docker compose -f docker-compose.yml -f docker-compose.tunnel.yml up -d --build
 #
 # Needs CLOUDFLARE_TUNNEL_TOKEN in .env (Cloudflare Zero Trust > Networks > Tunnels).
-# In the tunnel's Public Hostnames point borntech.online and www.borntech.online to  http://caddy:80
+# In the tunnel's Public Hostnames point zeekr-pach.online and www.zeekr-pach.online to  http://caddy:80
 services:
   caddy:
     ports: !reset []            # nothing is exposed on the computer; only cloudflared talks to Caddy

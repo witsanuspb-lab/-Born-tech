@@ -2,6 +2,8 @@ import LeadForm from "@/components/LeadForm";
 import ModelSection from "@/components/site/ModelSection";
 import SiteHeader from "@/components/site/SiteHeader";
 import { groupModels, headline, type Trim } from "@/components/site/catalog";
+import type { Metadata } from "next";
+import { dealerJsonLd, seoDescription, seoTitle } from "@/lib/seo";
 import { SHOP as SHOP_INFO } from "@/lib/shop";
 
 // Rendered per request (catalog data itself is cached 5 min in getCatalog), so a fresh
@@ -34,6 +36,30 @@ const OWNERSHIP = [
   ["นัดเข้าศูนย์บริการผ่าน LINE", "แจ้งวันและช่วงเวลาที่สะดวกในแชท พนักงานยืนยันนัดให้ ไม่ต้องโทรรอสาย"],
 ];
 
+export async function generateMetadata(): Promise<Metadata> {
+  const models = groupModels(await getCatalog());
+  const title = seoTitle(models);
+  const description = seoDescription(models);
+  const photo = models[0]?.photos[0];
+  return {
+    metadataBase: new URL(SHOP_INFO.url),
+    title: { absolute: title },
+    description,
+    alternates: { canonical: "/" },
+    openGraph: {
+      type: "website",
+      locale: "th_TH",
+      url: "/",
+      siteName: SHOP,
+      title,
+      description,
+      images: photo ? [{ url: photo.src, alt: photo.alt }] : undefined,
+    },
+    twitter: { card: "summary_large_image", title, description },
+    robots: { index: true, follow: true },
+  };
+}
+
 export default async function Home() {
   const models = groupModels(await getCatalog());
   const featured = models[0];
@@ -43,6 +69,7 @@ export default async function Home() {
 
   return (
     <div className="page" id="top">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: dealerJsonLd(models) }} />
       <SiteHeader shop={SHOP} phone={PHONE} />
 
       {/* ------------------------------------------------ hero */}
@@ -68,13 +95,13 @@ export default async function Home() {
         )}
 
         <div className={`wrap relative pb-14 sm:pb-20 sm:pt-32 ${heroPhoto ? "-mt-10 pt-0" : "pt-32"}`}>
-          <p className="eyebrow text-on-dark">
+          <h1 className="eyebrow text-on-dark">
             {brands ? `ตัวแทนจำหน่าย ${brands}` : "ตัวแทนจำหน่ายรถยนต์ไฟฟ้า"}
             {PROVINCE ? ` · ${PROVINCE}` : ""}
-          </p>
-          <h1 className="mt-5 max-w-[14em] font-display text-display-sm font-light sm:text-display">
-            รถยนต์ไฟฟ้า พร้อมคนดูแลตลอดอายุการใช้งาน
           </h1>
+          <p className="mt-5 max-w-[14em] font-display text-display-sm font-light sm:text-display">
+            รถยนต์ไฟฟ้า พร้อมคนดูแลตลอดอายุการใช้งาน
+          </p>
           <p className="mt-6 max-w-measure text-lead text-on-dark">
             ทดลองขับได้ทุกรุ่น พร้อมไฟแนนซ์และประกันภัย แจ้งเตือน พ.ร.บ. ภาษี และประกันให้ทุกปีทาง&nbsp;LINE
           </p>

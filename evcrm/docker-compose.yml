@@ -54,6 +54,7 @@ services:
     restart: unless-stopped
     environment:
       API_INTERNAL_URL: http://api:8000
+      DOMAIN: ${DOMAIN:-localhost}
       SHOP_NAME: ${SHOP_NAME:-}
       SHOP_PHONE: ${SHOP_PHONE:-}
       SHOP_PROVINCE: ${SHOP_PROVINCE:-}

@@ -11,7 +11,7 @@ import { SHOP } from "@/lib/shop";
 
 export const metadata: Metadata = {
   title: SHOP.name,
-  description: "รถยนต์ไฟฟ้า ทดลองขับ และบริการหลังการขาย",
+  description: "โชว์รูม ZEEKR ศรีนครินทร์ ทดลองขับ ZEEKR 009, ZEEKR X, ZEEKR 7X พร้อมบริการหลังการขาย",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

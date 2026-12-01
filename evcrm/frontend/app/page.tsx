@@ -11,7 +11,7 @@ import { SHOP as SHOP_INFO } from "@/lib/shop";
 export const dynamic = "force-dynamic";
 
 // Shop facts: lib/shop.ts (defaults for this shop, overridable from .env)
-const { name: SHOP, phone: PHONE, lineUrl: LINE_URL, address: ADDRESS, hours: HOURS, mapUrl: MAP_URL, area: PROVINCE } = SHOP_INFO;
+const { name: SHOP, phone: PHONE, lineUrl: LINE_URL, facebookUrl: FB_URL, address: ADDRESS, hours: HOURS, mapUrl: MAP_URL, area: PROVINCE } = SHOP_INFO;
 const DEV = process.env.NODE_ENV !== "production";
 
 async function getCatalog(): Promise<Trim[]> {
@@ -215,13 +215,18 @@ export default async function Home() {
                     <dd className="mt-2 whitespace-pre-line">{HOURS || <Todo>SHOP_HOURS</Todo>}</dd>
                   </div>
                 )}
-                {(PHONE || LINE_URL || DEV) && (
+                {(PHONE || LINE_URL || FB_URL || DEV) && (
                   <div>
                     <dt className="text-small text-muted">ติดต่อ</dt>
                     <dd className="mt-2">{PHONE ? <a className="link" href={`tel:${PHONE}`}>{PHONE}</a> : <Todo>SHOP_PHONE</Todo>}</dd>
                     {LINE_URL && (
                       <dd className="mt-2">
                         <a className="link" href={LINE_URL} target="_blank" rel="noopener">LINE Official Account</a>
+                      </dd>
+                    )}
+                    {FB_URL && (
+                      <dd className="mt-2">
+                        <a className="link" href={FB_URL} target="_blank" rel="noopener me">Facebook ZEEKR Srinakarin by Pach</a>
                       </dd>
                     )}
                   </div>
@@ -263,6 +268,7 @@ export default async function Home() {
           <div className="flex flex-col gap-2 text-small sm:items-end">
             {PHONE && <a href={`tel:${PHONE}`} className="hover:text-white">โทร {PHONE}</a>}
             {LINE_URL && <a href={LINE_URL} className="hover:text-white" target="_blank" rel="noopener">LINE Official Account</a>}
+            {FB_URL && <a href={FB_URL} className="hover:text-white" target="_blank" rel="noopener me">Facebook</a>}
           </div>
         </div>
         <div className="wrap border-t border-white/10 py-6 text-[13px] leading-relaxed text-on-dark-muted">

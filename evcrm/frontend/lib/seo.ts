@@ -60,7 +60,8 @@ export function dealerJsonLd(models: Model[]) {
     hasMap: SHOP.mapUrl,
     areaServed: ["ศรีนครินทร์", "บางนา", "ประเวศ", "กรุงเทพมหานคร", "สมุทรปราการ"],
     brand: { "@type": "Brand", name: "ZEEKR" },
-    sameAs: SHOP.lineUrl ? [SHOP.lineUrl] : undefined,
+    // the shop's own pages elsewhere: tells Google the website and the Facebook page are the same shop
+    sameAs: [SHOP.facebookUrl, SHOP.lineUrl].filter(Boolean),
     makesOffer: models.map((m) => ({
       "@type": "Offer",
       itemOffered: {

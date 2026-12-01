@@ -234,7 +234,28 @@ TEST_DATABASE_URL=postgresql+psycopg://... pytest   # ทดสอบกับ P
 
 Frontend: `cd frontend && npm run typecheck && npm run build`
 
+## ติดตามหน้ารุ่นรถของ ZEEKR
+
+`backend/evcrm/sitewatch.py` อ่านหน้า zeekrlife.com/th-th/models/(009, x, 7x) แล้วเทียบกับข้อมูลครั้งก่อน
+(`backend/evcrm/data/zeekr_snapshot.json`): สเปกแต่ละรุ่นย่อย ตัวเลขเด่น มิติตัวถัง ข้อความบนหน้า และรูป
+
+```bash
+python -m evcrm.sitewatch check              # รายงานอย่างเดียว ไม่แก้อะไร (exit 3 = มีการเปลี่ยนแปลง)
+python -m evcrm.sitewatch check --save       # ยอมรับข้อมูลใหม่เป็นจุดอ้างอิง
+python -m evcrm.sitewatch import-catalog     # นำสเปกเข้าแคตาล็อก (ไม่แตะราคาและรูปที่ร้านใส่เอง)
+```
+
+- หน้าผู้ผลิตไม่มีราคา → ใส่ราคาเองผ่าน `PATCH /admin/catalog/{id}`
+- รูปรถ: ใช้รูปจากชุดสื่อสำหรับตัวแทนจำหน่าย แล้วใส่ใน `image_url` (ระบบไม่ดึงรูปจากเว็บผู้ผลิต)
+- เซิร์ฟเวอร์ต้องออกอินเทอร์เน็ตไปที่ `www.zeekrlife.com` ได้
+
+## ข้อมูลหน้าร้าน
+
+ตั้งใน `.env`: `SHOP_NAME`, `SHOP_PHONE`, `SHOP_PROVINCE`, `SHOP_ADDRESS`, `SHOP_HOURS`, `SHOP_MAP_URL`, `LINE_ADD_URL`
+ค่าที่ว่างจะไม่แสดงบนเว็บ (ตอนรัน `npm run dev` จะเห็นเป็นช่องสีส้ม `[SHOP_ADDRESS]` เพื่อเตือนว่ายังไม่ได้ใส่)
+แนวดีไซน์และ token สี/ฟอนต์ทั้งหมดอยู่ใน `frontend/DESIGN.md`
+
 ## หมายเหตุ
 
-- ข้อมูลแคตาล็อกใน `seed.py` เป็นตัวอย่าง แก้รุ่น/ราคาจริงผ่าน `POST/PATCH /admin/catalog`
+- แคตาล็อกตั้งต้นมาจาก snapshot ของหน้า ZEEKR 009 (ยังไม่มีราคา) แก้/เพิ่มผ่าน `POST/PATCH /admin/catalog`
 - ราคาแพ็กเกจ LINE OA เปลี่ยนได้ ตรวจหน้า LINE for Business ก่อนตั้ง `LINE_MONTHLY_QUOTA`

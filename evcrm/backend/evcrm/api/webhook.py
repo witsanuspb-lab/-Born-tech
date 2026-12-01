@@ -129,7 +129,8 @@ def handle_event(db: Session, line: LineClient, event: dict) -> None:
                        + (f" หรือโทร {s.shop_phone}" if s.shop_phone else "")))
         elif action == "staff":
             note("staff_request", "ขอคุยกับพนักงาน")
-            reply(text("พนักงานจะตอบกลับในแชทนี้เร็วที่สุดค่ะ (เวลาทำการ 9:00–18:00)"))
+            hours = get_settings().shop_hours
+            reply(text("พนักงานจะตอบกลับในแชทนี้เร็วที่สุดค่ะ" + (f" (เวลาทำการ {hours})" if hours else "")))
 
 
 def _own_policy(db: Session, customer: Customer, policy_id: str | None) -> Policy | None:

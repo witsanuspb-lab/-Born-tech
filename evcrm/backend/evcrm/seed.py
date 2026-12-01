@@ -34,11 +34,11 @@ def seed(db, today: dt.date | None = None) -> None:
 
     rows = [
         # name, phone, line, model, plate, voluntary end offset, marketing consent
-        ("สมชาย ใจดี", "0812345678", None, "Atto 3", "1กข 1234 กทม", 12, True),
-        ("วิภาวรรณ ศรีสุข", "0898765432", None, "Dolphin", "2ขค 5678 กทม", 28, False),
-        ("ธนากร มีชัย", "0861112222", None, "Seal", "3คง 9012 นนทบุรี", 55, True),
-        ("ปิยะนุช วงศ์ทอง", "0853334444", None, "Atto 3", "4งจ 3456 กทม", 5, True),
-        ("อนุชา แก้วมณี", "0845556666", None, "Dolphin", "5จฉ 7890 ปทุมธานี", -3, True),
+        ("สมชาย ใจดี", "0812345678", None, "ZEEKR 009", "1กข 1234 กทม", 12, True),
+        ("วิภาวรรณ ศรีสุข", "0898765432", None, "ZEEKR X", "2ขค 5678 กทม", 28, False),
+        ("ธนากร มีชัย", "0861112222", None, "ZEEKR 7X", "3คง 9012 นนทบุรี", 55, True),
+        ("ปิยะนุช วงศ์ทอง", "0853334444", None, "ZEEKR X", "4งจ 3456 กทม", 5, True),
+        ("อนุชา แก้วมณี", "0845556666", None, "ZEEKR 009", "5จฉ 7890 ปทุมธานี", -3, True),
     ]
     for i, (name, phone, line_id, model, plate, vol_days, mkt) in enumerate(rows):
         c = Customer(full_name=name, phone=phone, line_user_id=line_id, email=f"demo{i}@example.com")
@@ -50,8 +50,8 @@ def seed(db, today: dt.date | None = None) -> None:
                        text_version="seed", channel="seed"))
         vol_end = days(vol_days)
         registered = add_years(vol_end, -1)
-        v = Vehicle(customer_id=c.id, model=model, variant="Extended", color="ขาว", plate=plate,
-                    registered_on=registered, delivered_on=registered, price=Decimal("1099900"),
+        v = Vehicle(customer_id=c.id, model=model, color="ขาว", plate=plate,
+                    registered_on=registered, delivered_on=registered, price=None,
                     battery_warranty_until=add_years(registered, 8))
         db.add(v)
         db.flush()
@@ -63,17 +63,14 @@ def seed(db, today: dt.date | None = None) -> None:
                       start_date=registered, end_date=vol_end,
                       premium=Decimal("28500"), commission=Decimal("4275")))
 
-    for i, (model, variant, price, rng, kwh, seats, blurb) in enumerate([
-        ("Dolphin", "Standard", 699900, 410, 44.9, 5, "แฮทช์แบ็กไฟฟ้าขับในเมือง ชาร์จเร็ว จอดง่าย"),
-        ("Atto 3", "Extended", 1099900, 480, 60.5, 5, "SUV ไฟฟ้าห้องโดยสารกว้าง เหมาะกับครอบครัว"),
-        ("Seal", "AWD Performance", 1599900, 580, 82.5, 5, "ซีดานสมรรถนะสูง 0-100 ใน 3.8 วินาที"),
-    ]):
-        db.add(CatalogModel(model=model, variant=variant, price=Decimal(price), range_km=rng,
-                            battery_kwh=Decimal(str(kwh)), seats=seats, blurb=blurb, sort=i))
+    # catalog: real ZEEKR specs from the committed sitewatch snapshot (no network, no prices)
+    from .sitewatch import catalog_rows, load_snapshot
+    for row in catalog_rows(load_snapshot()):
+        db.add(CatalogModel(**row))
 
     db.add(LeadRaw(source="seed", blob={"ชื่อ": "คุณเอ", "เบอร์": "081-999-0000",
-                                        "รุ่น": "Atto 3", "วันจดทะเบียน": "15/03/2567"}))
-    db.add(LeadRaw(source="seed", blob={"raw": "คุณบี 0822223333 Dolphin ทะเบียน 6ฉช 1111"}))
+                                        "รุ่น": "ZEEKR X", "วันจดทะเบียน": "15/03/2567"}))
+    db.add(LeadRaw(source="seed", blob={"raw": "คุณบี 0822223333 ZEEKR 7X ทะเบียน 6ฉช 1111"}))
     db.commit()
 
 

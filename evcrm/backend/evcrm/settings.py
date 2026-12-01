@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     public_base_url: str = "http://localhost:3000"
     shop_name: str = "BORN TECH EV"
     shop_phone: str = ""
+    shop_hours: str = ""  # e.g. "ทุกวัน 9:00–18:00"; shown in LINE replies when set
 
     # Admin API (HTTP Basic). Required when app_env=production.
     admin_user: str = "admin"

@@ -31,6 +31,10 @@ services:
       API_INTERNAL_URL: http://api:8000
       SHOP_NAME: ${SHOP_NAME:-}
       SHOP_PHONE: ${SHOP_PHONE:-}
+      SHOP_PROVINCE: ${SHOP_PROVINCE:-}
+      SHOP_ADDRESS: ${SHOP_ADDRESS:-}
+      SHOP_HOURS: ${SHOP_HOURS:-}
+      SHOP_MAP_URL: ${SHOP_MAP_URL:-}
       LINE_ADD_URL: ${LINE_ADD_URL:-}
     depends_on:
       - api

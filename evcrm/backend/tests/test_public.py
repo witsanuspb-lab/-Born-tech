@@ -3,7 +3,7 @@ from evcrm.api import public
 from evcrm.models import Consent, Customer, Interaction, LeadRaw
 from evcrm.seed import seed
 
-LEAD = {"kind": "test_drive", "full_name": "นภา", "phone": "+66 81 555 1234", "model": "Seal",
+LEAD = {"kind": "test_drive", "full_name": "นภา", "phone": "+66 81 555 1234", "model": "ZEEKR 009",
         "preferred_date": "2026-12-05", "consent_contact": True, "consent_marketing": True}
 
 
@@ -14,7 +14,8 @@ def setup_function():
 def test_catalog_lists_active_models_only(client, db):
     seed(db, today=TODAY)
     rows = client.get("/public/vehicles").json()
-    assert [r["model"] for r in rows] == ["Dolphin", "Atto 3", "Seal"]
+    assert [r["variant"] for r in rows] == ["7-Seater Standard FWD", "7-Seater Premium AWD", "6-Seater Flagship AWD"]
+    assert rows[0]["brand"] == "ZEEKR" and rows[0]["range_km"] == 712 and rows[0]["price"] is None
     assert "customer_id" not in rows[0] and "vin" not in rows[0]  # never leak sold cars
 
 
@@ -24,7 +25,7 @@ def test_lead_goes_to_leads_raw_then_promotes_with_consent(client, db):
     lead = db.query(LeadRaw).one()
     assert lead.source == "storefront" and lead.blob["phone"] == "0815551234" and lead.blob["ip"] == "9.9.9.9"
     sug = client.get("/admin/leads_raw").json()[0]["suggested"]
-    assert sug["full_name"] == "นภา" and sug["phone"] == "0815551234" and sug["model"] == "Seal"
+    assert sug["full_name"] == "นภา" and sug["phone"] == "0815551234" and sug["model"] == "ZEEKR 009"
 
     out = client.post(f"/admin/leads_raw/{lead.id}/promote", json={"full_name": "นภา", "phone": "0815551234"}).json()
     db.rollback()

@@ -37,12 +37,21 @@ class CatalogOut(BaseModel):
     seats: int | None
     image_url: str | None
     blurb: str | None
+    brand: str | None
+    tagline: str | None
+    power_hp: int | None
+    accel_s: Decimal | None
+    drivetrain: str | None
+    range_standard: str | None
+    wheel_in: int | None
+    brochure_url: str | None
+    source_url: str | None
 
 
 @router.get("/public/vehicles", response_model=list[CatalogOut])
 def catalog(db: Session = Depends(get_db)):
     return db.scalars(select(CatalogModel).where(CatalogModel.active.is_(True))
-                      .order_by(CatalogModel.sort, CatalogModel.price)).all()
+                      .order_by(CatalogModel.sort, CatalogModel.id)).all()
 
 
 class LeadIn(BaseModel):
@@ -106,6 +115,15 @@ class CatalogIn(BaseModel):
     blurb: str | None = None
     active: bool = True
     sort: int = 0
+    brand: str | None = None
+    tagline: str | None = None
+    power_hp: int | None = None
+    accel_s: Decimal | None = None
+    drivetrain: str | None = None
+    range_standard: str | None = None
+    wheel_in: int | None = None
+    brochure_url: str | None = None
+    source_url: str | None = None
 
 
 @router.get("/admin/catalog", response_model=list[CatalogOut], dependencies=[Depends(require_admin)])

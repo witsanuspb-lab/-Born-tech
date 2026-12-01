@@ -251,3 +251,13 @@ class CatalogModel(Base):
     blurb: Mapped[str | None] = mapped_column(Text)
     active: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
     sort: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # manufacturer facts; rows sharing (brand, model) are trims of one model
+    brand: Mapped[str | None] = mapped_column(Text)
+    tagline: Mapped[str | None] = mapped_column(Text)
+    power_hp: Mapped[int | None] = mapped_column(Integer)
+    accel_s: Mapped[Decimal | None] = mapped_column(Numeric(4, 1))
+    drivetrain: Mapped[str | None] = mapped_column(Text)
+    range_standard: Mapped[str | None] = mapped_column(String(16))  # NEDC / WLTP / CLTC
+    wheel_in: Mapped[int | None] = mapped_column(Integer)
+    brochure_url: Mapped[str | None] = mapped_column(Text)
+    source_url: Mapped[str | None] = mapped_column(Text)  # page the specs were taken from

@@ -101,104 +101,134 @@ export default function LiffRegister() {
     });
 
   return (
-    <main className="mx-auto min-h-screen max-w-md bg-white px-5 py-6">
-      <p className="text-sm font-medium text-brand">{cfg?.shop_name}</p>
-      <h1 className="mt-1 text-2xl font-bold">ลงทะเบียนรับประกันแบตเตอรี่ 8 ปี</h1>
-      <p className="mt-2 text-sm text-slate-600">
-        ยืนยันเบอร์โทรที่ใช้ซื้อรถ เพื่อผูกสิทธิ์รับประกัน และรับแจ้งเตือน พ.ร.บ. / ภาษี / ประกัน ก่อนครบกำหนดทาง LINE
-      </p>
-
-      {step === "loading" && <p className="mt-8 text-slate-500">กำลังเปิด…</p>}
-
-      {step === "phone" && (
-        <form
-          className="mt-6 space-y-4"
-          onSubmit={(e) => {
-            e.preventDefault();
-            requestOtp();
-          }}
-        >
-          <label className="block text-sm font-medium">
-            เบอร์โทรศัพท์
-            <input
-              className="input mt-1 text-lg"
-              type="tel"
-              inputMode="tel"
-              autoComplete="tel"
-              placeholder="08x-xxx-xxxx"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              required
-            />
-          </label>
-          <button className="btn-primary w-full py-3 text-base" disabled={busy}>
-            ขอรหัสยืนยัน
-          </button>
-        </form>
-      )}
-
-      {step === "otp" && cfg && (
-        <form
-          className="mt-6 space-y-4"
-          onSubmit={(e) => {
-            e.preventDefault();
-            submit();
-          }}
-        >
-          <p className="rounded-lg bg-brand-light p-3 text-sm">{sentVia}</p>
-          <label className="block text-sm font-medium">
-            รหัส 6 หลัก
-            <input
-              className="input mt-1 text-center text-2xl tracking-[0.5em]"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              maxLength={6}
-              value={otp}
-              onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))}
-              required
-            />
-          </label>
-
-          <fieldset className="space-y-3 rounded-lg border border-slate-200 p-3">
-            <legend className="px-1 text-sm font-medium">ความยินยอม (PDPA)</legend>
-            <label className="flex gap-3 text-sm">
-              <input type="checkbox" className="mt-1 h-5 w-5 shrink-0" checked={service} onChange={(e) => setService(e.target.checked)} />
-              <span>
-                <b>1. เพื่อการบริการหลังการขาย</b>
-                <br />
-                {cfg.consent_service}
-              </span>
-            </label>
-            <label className="flex gap-3 text-sm">
-              <input type="checkbox" className="mt-1 h-5 w-5 shrink-0" checked={marketing} onChange={(e) => setMarketing(e.target.checked)} />
-              <span>
-                <b>2. เพื่อการติดต่อทางการตลาด</b> (ไม่บังคับ)
-                <br />
-                {cfg.consent_marketing}
-              </span>
-            </label>
-            <p className="text-xs text-slate-400">ฉบับข้อความ {cfg.text_version} · ถอนความยินยอมได้ทุกเมื่อโดยแจ้งในแชท</p>
-          </fieldset>
-
-          <button className="btn-primary w-full py-3 text-base" disabled={busy || otp.length !== 6}>
-            ยืนยันการลงทะเบียน
-          </button>
-          <button type="button" className="w-full text-sm text-slate-500 underline" onClick={() => setStep("phone")}>
-            เปลี่ยนเบอร์ / ขอรหัสใหม่
-          </button>
-        </form>
-      )}
-
-      {step === "done" && result && (
-        <div className="mt-6 space-y-3 rounded-xl bg-brand-light p-4">
-          <p className="text-lg font-bold">ลงทะเบียนเรียบร้อย</p>
-          <p>คุณ{result.customer_name}</p>
-          {result.vehicles.length > 0 && <p className="text-sm">รถ: {result.vehicles.join(", ")}</p>}
-          <p className="text-sm text-slate-700">เราจะแจ้งเตือนทาง LINE ก่อนวันครบกำหนดค่ะ ปิดหน้านี้ได้เลย</p>
+    <div className="page min-h-screen">
+      <header className="bg-ink px-5 pb-10 pt-8 text-on-dark">
+        <div className="mx-auto max-w-md">
+          <p className="font-display text-small tracking-wide text-on-dark-muted">{cfg?.shop_name}</p>
+          <h1 className="mt-4 font-display text-[30px] font-light leading-tight">ลงทะเบียนรับประกัน แบตเตอรี่&nbsp;8&nbsp;ปี</h1>
+          <p className="mt-3 text-small text-on-dark-muted">
+            ยืนยันเบอร์โทรที่ใช้ซื้อรถ เพื่อผูกสิทธิ์รับประกัน และรับแจ้งเตือน พ.ร.บ. ภาษี และประกัน ก่อนครบกำหนดทาง&nbsp;LINE
+          </p>
+          <ol className="mt-6 flex gap-2" aria-label="ขั้นตอน">
+            {["เบอร์โทร", "ยืนยันรหัส", "เสร็จ"].map((label, i) => {
+              const at = step === "phone" ? 0 : step === "otp" ? 1 : step === "done" ? 2 : -1;
+              return (
+                <li key={label} className="flex-1" aria-current={i === at ? "step" : undefined}>
+                  <div className={`h-0.5 ${i <= at ? "bg-accent-on-dark" : "bg-white/15"}`} />
+                  <span className={`mt-2 block text-[13px] ${i <= at ? "text-on-dark" : "text-on-dark-muted"}`}>{label}</span>
+                </li>
+              );
+            })}
+          </ol>
         </div>
-      )}
+      </header>
 
-      {err && <p className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{err}</p>}
-    </main>
+      <main className="mx-auto max-w-md px-5 py-8">
+        {step === "loading" && <p className="text-muted">กำลังเปิด…</p>}
+
+        {step === "phone" && (
+          <form
+            className="space-y-6"
+            onSubmit={(e) => {
+              e.preventDefault();
+              requestOtp();
+            }}
+          >
+            <div>
+              <label htmlFor="phone" className="field-label">เบอร์โทรศัพท์ที่ใช้ซื้อรถ</label>
+              <input
+                id="phone"
+                className="field text-lead"
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel"
+                placeholder="08x-xxx-xxxx"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                required
+              />
+            </div>
+            <button className="cta-primary w-full" disabled={busy}>
+              ขอรหัสยืนยัน
+            </button>
+          </form>
+        )}
+
+        {step === "otp" && cfg && (
+          <form
+            className="space-y-6"
+            onSubmit={(e) => {
+              e.preventDefault();
+              submit();
+            }}
+          >
+            <p role="status" className="rounded-sm border border-accent/30 bg-accent-soft p-4 text-small">{sentVia}</p>
+            <div>
+              <label htmlFor="otp" className="field-label">รหัส 6 หลัก</label>
+              <input
+                id="otp"
+                className="field text-center font-display text-[28px] tracking-[0.5em]"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={6}
+                value={otp}
+                onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))}
+                required
+              />
+            </div>
+
+            <fieldset className="space-y-4 border-t border-line pt-6">
+              <legend className="field-label">ความยินยอม (PDPA)</legend>
+              <label className="flex gap-3 text-small">
+                <input type="checkbox" className="check" checked={service} onChange={(e) => setService(e.target.checked)} />
+                <span>
+                  <b className="font-medium">1. เพื่อการบริการหลังการขาย</b>
+                  <span className="mt-1 block text-muted">{cfg.consent_service}</span>
+                </span>
+              </label>
+              <label className="flex gap-3 text-small">
+                <input type="checkbox" className="check" checked={marketing} onChange={(e) => setMarketing(e.target.checked)} />
+                <span>
+                  <b className="font-medium">2. เพื่อการติดต่อทางการตลาด</b> <span className="text-muted">(ไม่บังคับ)</span>
+                  <span className="mt-1 block text-muted">{cfg.consent_marketing}</span>
+                </span>
+              </label>
+              <p className="text-[13px] text-muted">ฉบับข้อความ {cfg.text_version} · ถอนความยินยอมได้ทุกเมื่อโดยแจ้งในแชท</p>
+            </fieldset>
+
+            <button className="cta-primary w-full" disabled={busy || otp.length !== 6}>
+              ยืนยันการลงทะเบียน
+            </button>
+            <button type="button" className="link mx-auto block text-small" onClick={() => setStep("phone")}>
+              เปลี่ยนเบอร์ / ขอรหัสใหม่
+            </button>
+          </form>
+        )}
+
+        {step === "done" && result && (
+          <div role="status">
+            <p className="eyebrow text-success">ลงทะเบียนเรียบร้อย</p>
+            <p className="mt-3 font-display text-h3 font-normal">คุณ{result.customer_name}</p>
+            {result.vehicles.length > 0 && (
+              <dl className="mt-6 border-t border-line">
+                {result.vehicles.map((v) => (
+                  <div key={v} className="flex justify-between border-b border-line py-3 text-small">
+                    <dt className="text-muted">รถ</dt>
+                    <dd>{v}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+            <p className="mt-6 text-muted">เราจะแจ้งเตือนทาง LINE ก่อนวันครบกำหนด ปิดหน้านี้ได้เลย</p>
+          </div>
+        )}
+
+        {err && (
+          <p role="alert" className="mt-6 rounded-sm border border-error/30 bg-error/5 p-4 text-small text-error">
+            {err}
+          </p>
+        )}
+      </main>
+    </div>
   );
 }

@@ -1,0 +1,24 @@
+{
+ "_comment": "Which manufacturer images the storefront uses. Files are matched by name on the model page (the numeric upload prefix may change). Run: python -m evcrm.sitewatch fetch-images",
+ "ZEEKR 009": {
+  "cutout": "white-rhd-zeekr-009-left-75.png",
+  "photos": [
+   {"file": "aw_main_kv_zeekr_009-6s_2784x1392.png", "alt": "ZEEKR 009 สีม่วง จอดหน้าอาคารยามเย็น"},
+   {"file": "25em_rhd_009_int_rear-six-seats.jpg", "alt": "ห้องโดยสาร ZEEKR 009 แบบ 6 ที่นั่ง"}
+  ]
+ },
+ "ZEEKR X": {
+  "cutout": "zeekr-x_my2026_rhd_crystal-white.png",
+  "photos": [
+   {"file": "04_zeekr-x_my2026_exterior_white_45-degree-2.jpg", "alt": "ZEEKR X สีขาวในสตูดิโอ"},
+   {"file": "rhd_zeekr-x_interior_black-orange_first-seats.jpg", "alt": "ห้องโดยสาร ZEEKR X โทนดำส้ม"}
+  ]
+ },
+ "ZEEKR 7X": {
+  "cutout": "7x-white.png",
+  "photos": [
+   {"file": "zeekr_7x_website_model-page_exterior-banner-alt.jpg", "alt": "ZEEKR 7X ด้านหน้า ไฟหน้าเปิด"},
+   {"file": "7x-white-pc.jpg", "alt": "ห้องโดยสาร ZEEKR 7X โทนขาว"}
+  ]
+ }
+}

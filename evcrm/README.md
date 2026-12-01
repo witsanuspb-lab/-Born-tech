@@ -82,6 +82,19 @@ npm run dev                     # http://localhost:3000 (ส่ง /api แล�
   รหัส OTP จะพิมพ์ใน log ของ API (`[dev] OTP for ...`)
 - เอกสาร API อัตโนมัติ: `http://localhost:8000/docs`
 
+## เอาขึ้นเว็บแบบเร็ว (สคริปต์เดียว)
+
+ต้องมี: เซิร์ฟเวอร์ Ubuntu 22.04/24.04 (แนะนำ RAM 2 GB) และโดเมนที่ชี้ A record มาที่ IP ของเซิร์ฟเวอร์
+เข้าเซิร์ฟเวอร์ในฐานะ root (DigitalOcean: กด Console ในหน้า droplet) แล้ววาง:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/witsanuspb-lab/-Born-tech/claude/vibrant-turing-jg1hs9/evcrm/deploy/install.sh -o install.sh && bash install.sh
+```
+
+สคริปต์จะถามชื่อโดเมนและเบอร์ร้าน สร้างรหัสฐานข้อมูลและรหัสหลังร้านให้เอง ติดตั้ง Docker เปิดเว็บ
+ขอใบรับรอง HTTPS อัตโนมัติ และตั้ง cron ส่งเตือน 08:00 ทุกวัน — ตอนจบจะแสดงรหัสเข้าหลังร้าน ให้จดไว้
+รันซ้ำเมื่อไหร่ก็ได้เพื่ออัปเดตเป็นโค้ดล่าสุด (ไฟล์ `.env` เดิมจะไม่ถูกแตะ)
+
 ## ติดตั้งบน DigitalOcean droplet
 
 1. สร้าง droplet Ubuntu, ติดตั้ง Docker + compose plugin
@@ -91,7 +104,7 @@ npm run dev                     # http://localhost:3000 (ส่ง /api แล�
    sudo timedatectl set-timezone Asia/Bangkok
    ```
 4. วางโค้ดไว้ที่ `/opt/evcrm`, สร้าง `.env` จาก `.env.example`
-5. สร้าง hash รหัสหลังร้านให้ Caddy แล้วใส่ใน `ADMIN_PASSWORD_HASH` (ใส่ `$` ใน .env ได้ตรง ๆ):
+5. สร้าง hash รหัสหลังร้านให้ Caddy แล้วใส่ใน `ADMIN_PASSWORD_HASH` **ครอบด้วยเครื่องหมาย '...'** (ไม่งั้น docker จะอ่าน `$` เป็นตัวแปร):
    ```bash
    docker run --rm caddy:2-alpine caddy hash-password --plaintext 'รหัสเดียวกับ ADMIN_PASSWORD'
    ```

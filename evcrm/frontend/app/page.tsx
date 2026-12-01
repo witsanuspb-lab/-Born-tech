@@ -3,7 +3,9 @@ import ModelSection from "@/components/site/ModelSection";
 import SiteHeader from "@/components/site/SiteHeader";
 import { groupModels, headline, type Trim } from "@/components/site/catalog";
 
-export const revalidate = 300;
+// Rendered per request (catalog data itself is cached 5 min in getCatalog), so a fresh
+// deploy never serves a page that was pre-built while the API was not up yet.
+export const dynamic = "force-dynamic";
 
 // Shop facts come from the environment (see .env.example). Empty = not shown.
 const SHOP = process.env.SHOP_NAME || "BORN TECH EV";

@@ -204,3 +204,33 @@ class Interaction(Base):
     actor: Mapped[str | None] = mapped_column(String(64))
 
     customer: Mapped[Customer] = relationship(back_populates="interactions")
+
+
+class MessageLog(Base):
+    """Every outbound message. LINE pushes have counts_quota=True so the OA's
+    monthly quota can be audited; replies are free and logged with False."""
+
+    __tablename__ = "message_log"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    channel: Mapped[ReminderChannel] = mapped_column(_enum(ReminderChannel, "reminder_channel"))
+    kind: Mapped[str] = mapped_column(String(16))  # push | reply | email | sms
+    customer_id: Mapped[int | None] = mapped_column(ForeignKey("customers.id", ondelete="SET NULL"), index=True)
+    reminder_id: Mapped[int | None] = mapped_column(ForeignKey("reminders.id", ondelete="SET NULL"))
+    recipient: Mapped[str | None] = mapped_column(Text)
+    counts_quota: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    ok: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
+    provider_msg_id: Mapped[str | None] = mapped_column(Text)
+    error: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)
+
+
+class OtpCode(Base):
+    __tablename__ = "otp_codes"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    phone: Mapped[str] = mapped_column(String(32), index=True)
+    code_hash: Mapped[str] = mapped_column(String(128))
+    line_user_id: Mapped[str | None] = mapped_column(String(64))
+    expires_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True))
+    attempts: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    consumed_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

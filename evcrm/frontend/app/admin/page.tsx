@@ -105,11 +105,14 @@ function CarCard({ items, be, tone, onChanged }: { items: Item[]; be: boolean; t
             {c.model || "-"} · {c.plate || "ไม่มีทะเบียน"}
           </div>
         </div>
-        {c.phone && (
-          <a className="btn-primary" href={`tel:${c.phone}`}>
-            โทร {c.phone}
-          </a>
-        )}
+        <div className="flex flex-wrap gap-2">
+          {!c.line_linked && <HandoverCode customerId={c.customer_id} />}
+          {c.phone && (
+            <a className="btn-primary" href={`tel:${c.phone}`}>
+              โทร {c.phone}
+            </a>
+          )}
+        </div>
       </div>
       <ul className="mt-2 divide-y divide-slate-200 border-t border-slate-200">
         {items.map((it) => (
@@ -231,5 +234,30 @@ function Row({ it, be, onChanged }: { it: Item; be: boolean; onChanged: () => vo
       )}
       {err && <p className="mt-2 text-sm text-red-700">{err}</p>}
     </li>
+  );
+}
+
+/** Staff-side OTP: customer scans the QR, opens LIFF, types this code. */
+function HandoverCode({ customerId }: { customerId: number }) {
+  const [code, setCode] = useState("");
+  const [err, setErr] = useState("");
+  if (code)
+    return (
+      <span className="btn border border-brand bg-white font-mono text-lg tracking-widest" title="ใช้ได้ 10 นาที">
+        {code}
+      </span>
+    );
+  return (
+    <button
+      className="btn-ghost"
+      title={err || "ออกรหัสให้ลูกค้าใช้ลงทะเบียน LINE ที่หน้าร้าน"}
+      onClick={() =>
+        adminFetch<{ code: string }>(`/customers/${customerId}/handover-code`, { method: "POST" })
+          .then((r) => setCode(r.code))
+          .catch((e) => setErr(String(e.message)))
+      }
+    >
+      รหัส LINE
+    </button>
   );
 }

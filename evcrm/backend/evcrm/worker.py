@@ -24,9 +24,9 @@ log = logging.getLogger("evcrm.worker")
 LOCK_KEY = 0x65766372  # "evcr": one worker at a time (Postgres advisory lock)
 
 
-def default_notifier(settings: Settings) -> Notifier:
-    from .services.notify import build_notifier  # providers wired in later steps
-    return build_notifier(settings)
+def default_notifier(settings: Settings, db: Session) -> Notifier:
+    from .services.notify import build_notifier
+    return build_notifier(settings, db)
 
 
 def run(db: Session, today: dt.date, settings: Settings, notifier: Notifier, dry_run: bool) -> RunSummary:
@@ -58,9 +58,8 @@ def main(argv: list[str] | None = None) -> int:
                         format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     settings = get_settings()
     today = args.date or local_today()
-    notifier = DryRunNotifier() if args.dry_run else default_notifier(settings)
-
     with SessionLocal() as db:
+        notifier = DryRunNotifier() if args.dry_run else default_notifier(settings, db)
         is_pg = db.get_bind().dialect.name == "postgresql"
         if is_pg and not db.execute(text("SELECT pg_try_advisory_lock(:k)"), {"k": LOCK_KEY}).scalar():
             log.warning("another worker is running; exiting")

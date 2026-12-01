@@ -33,6 +33,7 @@ from ..schemas import (
 )
 from ..services import policies as pol
 from ..services.stats import compute_stats
+from ..settings import get_settings
 from ..timeutil import local_today
 from .deps import require_admin
 
@@ -117,9 +118,22 @@ def expiring(days: int = Query(60, ge=0, le=366), overdue_days: int = Query(30, 
 
 
 @router.get("/stats")
-def stats(db: Session = Depends(get_db)):
+def stats(live: bool = False, db: Session = Depends(get_db)):
     """Renewal rate, commission booked, LINE quota used."""
-    return compute_stats(db)
+    from ..services.notify import line_quota_used
+    s = get_settings()
+    out = compute_stats(db)
+    out["line_quota_used"] = line_quota_used(db, s)
+    out["line_quota_limit"] = s.line_monthly_quota
+    if live:
+        from ..services.line import LineClient
+        client = LineClient(s)
+        if client.configured:
+            try:
+                out["line_quota_live"] = client.quota()
+            except Exception as e:  # LINE down must not break the dashboard
+                out["line_quota_live"] = {"error": str(e)}
+    return out
 
 
 # ---------------------------------------------------------------- customers

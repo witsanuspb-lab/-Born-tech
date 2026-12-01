@@ -101,3 +101,83 @@ def test_committed_snapshot_parses():
     snap = sw.load_snapshot()
     rows = sw.catalog_rows(snap)
     assert {r["variant"] for r in rows} >= {"7-Seater Standard FWD", "7-Seater Premium AWD", "6-Seater Flagship AWD"}
+
+
+# ------------------------------------------------------------------ images
+def image_page(name="7x-white.png", prefix="1755246002-"):
+    return (f'<html><body><span>Thailand/ภาษาไทย</span><h1>ZEEKR 7X</h1>'
+            f'<img src="https://www.datocms-assets.com/1234/{prefix}{name}?auto=format">'
+            f'<img src="https://www.datocms-assets.com/1234/99-hero.jpg"></body></html>')
+
+
+def test_find_asset_ignores_upload_prefix():
+    assert sw.find_asset(image_page(), "7x-white.png") == "https://www.datocms-assets.com/1234/1755246002-7x-white.png"
+    assert sw.find_asset(image_page(prefix="1800000000-"), "7x-white.png").endswith("1800000000-7x-white.png")
+    assert sw.find_asset(image_page(), "7x-black.png") is None
+    assert sw.find_asset(image_page(name="old-7x-white.png"), "7x-white.png") is None  # no partial-name match
+
+
+def test_fetch_images_downloads_resized_webp_and_reports_missing(tmp_path, monkeypatch):
+    import json
+    cfg = tmp_path / "images.json"
+    cfg.write_text(json.dumps({"ZEEKR 7X": {"cutout": "7x-white.png", "photos": [
+        {"file": "hero.jpg", "alt": "ภาพนอก"}, {"file": "gone.jpg", "alt": "หายไป"}]}}), encoding="utf-8")
+    monkeypatch.setattr(sw, "WATCHED", {"ZEEKR 7X": "https://zeekr.test/7x"})
+    asked = []
+
+    def handler(req):
+        asked.append(str(req.url))
+        if req.url.host == "zeekr.test":
+            return httpx.Response(200, text=image_page())
+        return httpx.Response(200, content=b"RIFF....WEBP", headers={"content-type": "image/webp"})
+
+    out = tmp_path / "cars"
+    manifest, problems = sw.fetch_images(httpx.Client(transport=httpx.MockTransport(handler)), cfg, out)
+    files = manifest["ZEEKR 7X"]["files"]
+    assert set(files) == {"cutout", "photo-1"}
+    assert (out / "zeekr-7x" / "cutout.webp").read_bytes() == b"RIFF....WEBP"
+    assert files["photo-1"] == {"src": "/cars/zeekr-7x/photo-1.webp", "alt": "ภาพนอก",
+                                "source": "https://www.datocms-assets.com/1234/99-hero.jpg", "bytes": 12}
+    assert any("fm=webp" in u and "w=1800" in u for u in asked)  # cut-out resized server side
+    assert len(problems) == 1 and "gone.jpg" in problems[0]
+    assert json.loads((out / "manifest.json").read_text())["ZEEKR 7X"]["page"] == "https://zeekr.test/7x"
+
+
+def test_fetch_images_rejects_non_image_response(tmp_path, monkeypatch):
+    import json
+    cfg = tmp_path / "images.json"
+    cfg.write_text(json.dumps({"ZEEKR 7X": {"cutout": "7x-white.png"}}), encoding="utf-8")
+    monkeypatch.setattr(sw, "WATCHED", {"ZEEKR 7X": "https://zeekr.test/7x"})
+
+    def handler(req):
+        if req.url.host == "zeekr.test":
+            return httpx.Response(200, text=image_page())
+        return httpx.Response(200, text="<html>blocked</html>", headers={"content-type": "text/html"})
+
+    manifest, problems = sw.fetch_images(httpx.Client(transport=httpx.MockTransport(handler)), cfg, tmp_path)
+    assert manifest == {} and "not an image" in problems[0]
+    assert not (tmp_path / "zeekr-7x" / "cutout.webp").exists()
+
+
+def test_apply_images_sets_cutout_and_photos(db):
+    snap = {"ZEEKR 009": {"url": "u", "state": sw.extract(page())}}
+    sw.import_catalog(db, snap)
+    manifest = {"ZEEKR 009": {"files": {
+        "cutout": {"src": "/cars/zeekr-009/cutout.webp", "alt": "ZEEKR 009"},
+        "photo-2": {"src": "/cars/zeekr-009/photo-2.webp", "alt": "ภายใน"},
+        "photo-1": {"src": "/cars/zeekr-009/photo-1.webp", "alt": "ภายนอก"}}}}
+    assert sw.apply_images(db, manifest) == 2
+    row = db.query(CatalogModel).first()
+    assert row.image_url == "/cars/zeekr-009/cutout.webp"
+    assert [p["src"] for p in row.photos] == ["/cars/zeekr-009/photo-1.webp", "/cars/zeekr-009/photo-2.webp"]
+    sw.import_catalog(db, snap)  # spec refresh keeps the photos
+    db.refresh(row)
+    assert row.image_url == "/cars/zeekr-009/cutout.webp"
+
+
+def test_committed_images_match_manifest():
+    manifest = sw.load_manifest()
+    assert set(manifest) == {"ZEEKR 009", "ZEEKR X", "ZEEKR 7X"}
+    for entry in manifest.values():
+        for f in entry["files"].values():
+            assert (sw.PUBLIC_CARS.parent / f["src"].lstrip("/")).exists(), f["src"]

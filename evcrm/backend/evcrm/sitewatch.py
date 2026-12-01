@@ -3,6 +3,8 @@
     python -m evcrm.sitewatch check                 # fetch, compare with snapshot, print report
     python -m evcrm.sitewatch check --save          # ...and accept the new state as the snapshot
     python -m evcrm.sitewatch import-catalog        # write snapshot specs into catalog_models
+    python -m evcrm.sitewatch fetch-images          # download the chosen photos, set them on the catalog
+    python -m evcrm.sitewatch apply-images          # set already-downloaded photos on the catalog (no network)
 
 Exit codes for `check`: 0 = no change, 3 = changed, 2 = could not fetch / parse.
 
@@ -263,6 +265,104 @@ def import_catalog(db, snap: dict[str, Any]) -> tuple[int, int]:
     return created, updated
 
 
+# --------------------------------------------------------------------- images
+IMAGES_CONFIG = DATA_DIR / "zeekr_images.json"
+# frontend/public/cars, relative to this file: backend/evcrm -> evcrm/frontend/public/cars
+PUBLIC_CARS = Path(__file__).resolve().parents[2] / "frontend" / "public" / "cars"
+IMAGE_HOST = "www.datocms-assets.com"
+# server-side resize/convert (imgix-style params on the asset host); webp keeps cut-out transparency
+SIZES = {"cutout": "w=1800&fm=webp&q=82", "photo-1": "w=2400&fm=webp&q=78", "photo": "w=1600&fm=webp&q=78"}
+
+
+def slugify(model: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", model.lower()).strip("-")
+
+
+def find_asset(page: str, filename: str) -> str | None:
+    """Current URL of an asset on the page. The numeric upload prefix may change between uploads."""
+    m = re.search(r"https://" + re.escape(IMAGE_HOST) + r"/\d+/(?:\d+-)?" + re.escape(filename) + r"(?=[\"'?\s,)])", page)
+    return m.group(0) if m else None
+
+
+def fetch_images(client: httpx.Client | None = None, config: Path = IMAGES_CONFIG,
+                 out_dir: Path = PUBLIC_CARS) -> tuple[dict[str, Any], list[str]]:
+    """Download the configured images for every model. Returns (manifest, problems).
+
+    Files land in <out_dir>/<slug>/cutout.webp, photo-1.webp, photo-2.webp ...
+    A model whose cut-out can't be found keeps its previous files.
+    """
+    c = client or httpx.Client(timeout=60, follow_redirects=True, headers={"User-Agent": USER_AGENT})
+    cfg = {k: v for k, v in json.loads(config.read_text(encoding="utf-8")).items() if not k.startswith("_")}
+    manifest_path = out_dir / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.exists() else {}
+    problems: list[str] = []
+    for model, want in cfg.items():
+        url = WATCHED.get(model)
+        if not url:
+            problems.append(f"{model}: ไม่มี URL ใน WATCHED")
+            continue
+        try:
+            page = fetch(url, c)
+        except Exception as e:
+            problems.append(f"{model}: อ่านหน้าไม่ได้ ({e})")
+            continue
+        slug = slugify(model)
+        items = [("cutout", want["cutout"], model)] + [
+            (f"photo-{i + 1}", p["file"], p.get("alt") or model) for i, p in enumerate(want.get("photos", []))]
+        entry: dict[str, Any] = {"page": url, "files": {}}
+        for name, filename, alt in items:
+            src = find_asset(page, filename)
+            if not src:
+                problems.append(f"{model}: ไม่พบรูป {filename} บนหน้าแล้ว (ZEEKR อาจเปลี่ยนรูป) -> แก้ data/zeekr_images.json")
+                continue
+            size = SIZES["photo-1"] if name == "photo-1" else SIZES.get(name, SIZES["photo"])
+            try:
+                r = c.get(f"{src}?{size}")
+                r.raise_for_status()
+                if not r.headers.get("content-type", "").startswith("image/"):
+                    raise ValueError(f"not an image: {r.headers.get('content-type')}")
+            except Exception as e:
+                problems.append(f"{model}: ดาวน์โหลด {filename} ไม่ได้ ({e})")
+                continue
+            dest = out_dir / slug / f"{name}.webp"
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(r.content)
+            entry["files"][name] = {"src": f"/cars/{slug}/{name}.webp", "alt": alt, "source": src,
+                                    "bytes": len(r.content)}
+        if "cutout" in entry["files"]:
+            entry["fetched_at"] = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+            manifest[model] = entry
+    out_dir.mkdir(parents=True, exist_ok=True)
+    manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    return manifest, problems
+
+
+def load_manifest(out_dir: Path = PUBLIC_CARS) -> dict[str, Any]:
+    p = out_dir / "manifest.json"
+    return json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
+
+
+def image_fields(entry: dict[str, Any]) -> dict[str, Any]:
+    files = entry.get("files", {})
+    photos = [{"src": f["src"], "alt": f["alt"]} for k, f in sorted(files.items()) if k.startswith("photo-")]
+    return {"image_url": files["cutout"]["src"] if "cutout" in files else None, "photos": photos or None}
+
+
+def apply_images(db, manifest: dict[str, Any]) -> int:
+    """Set image_url (cut-out) and photos on every catalog trim of each model in the manifest."""
+    from sqlalchemy import select
+
+    from .models import CatalogModel
+    n = 0
+    for model, entry in manifest.items():
+        fields = image_fields(entry)
+        for row in db.scalars(select(CatalogModel).where(CatalogModel.brand == "ZEEKR", CatalogModel.model == model)):
+            row.image_url, row.photos = fields["image_url"], fields["photos"]
+            n += 1
+    db.commit()
+    return n
+
+
 # --------------------------------------------------------------------- cli
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="evcrm.sitewatch", description=__doc__,
@@ -272,6 +372,8 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--save", action="store_true", help="accept the fetched state as the new snapshot")
     c.add_argument("--model", action="append", choices=sorted(WATCHED), help="limit to these models")
     sub.add_parser("import-catalog")
+    sub.add_parser("fetch-images", help="download the photos listed in data/zeekr_images.json")
+    sub.add_parser("apply-images", help="set downloaded photos on the catalog (no network)")
     args = ap.parse_args(argv)
 
     if args.cmd == "check":
@@ -281,6 +383,19 @@ def main(argv: list[str] | None = None) -> int:
         return code
 
     from .db import SessionLocal
+    if args.cmd in ("fetch-images", "apply-images"):
+        if args.cmd == "fetch-images":
+            manifest, problems = fetch_images()
+            for model, e in manifest.items():
+                print(f"{model}: " + ", ".join(f"{k} {v['bytes'] // 1024} KB" for k, v in e["files"].items()))
+            for p in problems:
+                print("! " + p)
+        else:
+            manifest, problems = load_manifest(), []
+        with SessionLocal() as db:
+            print(f"catalog: images set on {apply_images(db, manifest)} trims")
+        return 2 if problems else 0
+
     snap = load_snapshot()
     if not snap:
         print("no snapshot yet: run `check --save` first", file=sys.stderr)

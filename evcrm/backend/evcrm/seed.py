@@ -64,9 +64,10 @@ def seed(db, today: dt.date | None = None) -> None:
                       premium=Decimal("28500"), commission=Decimal("4275")))
 
     # catalog: real ZEEKR specs from the committed sitewatch snapshot (no network, no prices)
-    from .sitewatch import catalog_rows, load_snapshot
+    from .sitewatch import catalog_rows, image_fields, load_manifest, load_snapshot
+    images = load_manifest()
     for row in catalog_rows(load_snapshot()):
-        db.add(CatalogModel(**row))
+        db.add(CatalogModel(**row, **(image_fields(images[row["model"]]) if row["model"] in images else {})))
 
     db.add(LeadRaw(source="seed", blob={"ชื่อ": "คุณเอ", "เบอร์": "081-999-0000",
                                         "รุ่น": "ZEEKR X", "วันจดทะเบียน": "15/03/2567"}))

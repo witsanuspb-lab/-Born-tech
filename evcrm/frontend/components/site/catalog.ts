@@ -17,7 +17,10 @@ export type Trim = {
   blurb: string | null;
   brochure_url: string | null;
   source_url: string | null;
+  photos: Photo[] | null;
 };
+
+export type Photo = { src: string; alt: string };
 
 export type Model = {
   key: string;
@@ -27,6 +30,7 @@ export type Model = {
   image: string | null;
   brochure: string | null;
   source: string | null;
+  photos: Photo[];
   trims: Trim[];
 };
 
@@ -37,7 +41,7 @@ export function groupModels(rows: Trim[]): Model[] {
     const key = `${t.brand ?? ""}|${t.model}`;
     let m = out.find((x) => x.key === key);
     if (!m) {
-      m = { key, brand: t.brand, name: t.model, tagline: t.tagline, image: null, brochure: null, source: null, trims: [] };
+      m = { key, brand: t.brand, name: t.model, tagline: t.tagline, image: null, brochure: null, source: null, photos: [], trims: [] };
       out.push(m);
     }
     m.trims.push(t);
@@ -45,6 +49,7 @@ export function groupModels(rows: Trim[]): Model[] {
     m.brochure ||= t.brochure_url;
     m.source ||= t.source_url;
     m.tagline ||= t.tagline;
+    if (!m.photos.length && t.photos?.length) m.photos = t.photos;
   }
   return out;
 }

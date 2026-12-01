@@ -261,3 +261,5 @@ class CatalogModel(Base):
     wheel_in: Mapped[int | None] = mapped_column(Integer)
     brochure_url: Mapped[str | None] = mapped_column(Text)
     source_url: Mapped[str | None] = mapped_column(Text)  # page the specs were taken from
+    # lifestyle photos [{"src": "/cars/zeekr-009/photo-1.webp", "alt": "..."}]; image_url is the cut-out
+    photos: Mapped[list[dict[str, str]] | None] = mapped_column(JSONType)

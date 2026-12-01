@@ -41,6 +41,7 @@ export default async function Home() {
   const models = groupModels(await getCatalog());
   const featured = models[0];
   const fh = featured ? headline(featured) : null;
+  const heroPhoto = featured?.photos[0];
   const brands = [...new Set(models.map((m) => m.brand).filter(Boolean))].join(" · ");
 
   return (
@@ -49,11 +50,18 @@ export default async function Home() {
 
       {/* ------------------------------------------------ hero */}
       <section className="relative flex min-h-[640px] flex-col justify-end overflow-hidden bg-ink text-on-dark sm:min-h-[88vh]">
-        {featured?.image ? (
+        {heroPhoto ? (
           <>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={featured.image} alt="" className="absolute inset-0 h-full w-full object-cover" />
-            <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/50 to-ink/10" />
+            <img
+              src={heroPhoto.src}
+              alt={heroPhoto.alt}
+              {...{ fetchpriority: "high" }}
+              className="absolute inset-0 h-full w-full object-cover object-[65%_center]"
+            />
+            {/* keeps text readable over any photo: dark from the left and from the bottom */}
+            <div className="absolute inset-0 bg-gradient-to-r from-ink/90 via-ink/55 to-ink/10" />
+            <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/30 to-transparent" />
           </>
         ) : (
           <div aria-hidden className="absolute inset-0 bg-[radial-gradient(ellipse_80%_55%_at_60%_70%,#2A2E31_0%,#0E1113_65%)]" />
@@ -115,7 +123,7 @@ export default async function Home() {
             ) : (
               <div className="mt-14">
                 {models.map((m, i) => (
-                  <ModelSection key={m.key} model={m} index={i} />
+                  <ModelSection key={m.key} model={m} index={i} heroPhoto={heroPhoto?.src} />
                 ))}
               </div>
             )}
@@ -226,7 +234,7 @@ export default async function Home() {
         </div>
         <div className="wrap border-t border-white/10 py-6 text-[13px] leading-relaxed text-on-dark-muted">
           © {new Date().getFullYear()} {SHOP} · ภาพและข้อมูลจำเพาะใช้เพื่อประกอบการนำเสนอ อาจแตกต่างจากรถที่จำหน่ายจริง
-          {brands && ` · ${brands} และชื่อรุ่นเป็นเครื่องหมายการค้าของเจ้าของสิทธิ์`}
+          {brands && ` · ภาพรถจาก ${brands} · ${brands} และชื่อรุ่นเป็นเครื่องหมายการค้าของเจ้าของสิทธิ์`}
         </div>
       </footer>
     </div>

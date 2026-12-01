@@ -23,25 +23,37 @@ function Stat({ value, unit, label }: { value: string; unit?: string; label: str
   );
 }
 
-export default function ModelSection({ model, index }: { model: Model; index: number }) {
+/** heroPhoto: a photo already used in the page hero, so it isn't shown twice. */
+export default function ModelSection({ model, index, heroPhoto }: { model: Model; index: number; heroPhoto?: string }) {
   const h = headline(model);
+  const gallery = model.photos.filter((p) => p.src !== heroPhoto).slice(0, 2);
   const rows = ROWS.filter((r) => model.trims.some((t) => r.value(t)));
   const slug = model.name.toLowerCase().replace(/\s+/g, "-");
 
   return (
     <article id={slug} aria-labelledby={`${slug}-name`} className={index > 0 ? "mt-24 sm:mt-32" : ""}>
-      {/* photo / studio placeholder */}
+      {/* showroom frame: cut-out car on a dark studio floor */}
       <div className="relative aspect-[16/10] overflow-hidden rounded-sm bg-ink sm:aspect-[21/9]">
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_70%_60%_at_50%_75%,#2A2E31_0%,#0E1113_70%)]">
+          <div className="absolute inset-x-0 bottom-[22%] h-px bg-white/10" />
+        </div>
         {model.image ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={model.image} alt={model.name} className="h-full w-full object-cover" />
+          <>
+            {/* floor shadow under the car */}
+            <div className="absolute bottom-[17%] left-1/2 h-[7%] w-[62%] -translate-x-1/2 rounded-[50%] bg-black/70 blur-xl" />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={model.image}
+              alt={`${model.name} ภาพด้านข้าง`}
+              loading={index === 0 ? "eager" : "lazy"}
+              decoding="async"
+              className="absolute inset-x-[8%] bottom-[14%] h-[76%] w-[84%] object-contain object-bottom"
+            />
+          </>
         ) : (
-          <div className="absolute inset-0 bg-[radial-gradient(ellipse_70%_60%_at_50%_75%,#2A2E31_0%,#0E1113_70%)]">
-            <div className="absolute inset-x-0 bottom-[22%] h-px bg-white/10" />
-            <span className="absolute bottom-[24%] left-1/2 -translate-x-1/2 whitespace-nowrap font-display text-[13vw] font-light leading-none text-white/[0.06] sm:text-[9vw]">
-              {model.name}
-            </span>
-          </div>
+          <span className="absolute bottom-[24%] left-1/2 -translate-x-1/2 whitespace-nowrap font-display text-[13vw] font-light leading-none text-white/[0.06] sm:text-[9vw]">
+            {model.name}
+          </span>
         )}
       </div>
 
@@ -74,6 +86,23 @@ export default function ModelSection({ model, index }: { model: Model; index: nu
         {h.power && <Stat value={String(h.power)} unit="แรงม้า" label="กำลังสูงสุด" />}
         {h.seats && <Stat value={h.seats} unit="ที่นั่ง" label="ห้องโดยสาร" />}
       </div>
+
+      {gallery.length > 0 && (
+        <div className={`mt-12 grid gap-4 ${gallery.length > 1 ? "sm:grid-cols-2" : ""}`}>
+          {gallery.map((p) => (
+            <figure key={p.src} className="overflow-hidden rounded-sm bg-ink">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={p.src}
+                alt={p.alt}
+                loading="lazy"
+                decoding="async"
+                className={`w-full object-cover ${gallery.length > 1 ? "aspect-[4/3]" : "aspect-[21/9]"}`}
+              />
+            </figure>
+          ))}
+        </div>
+      )}
 
       {model.trims.length > 0 && (
         <div className="mt-12">

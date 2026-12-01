@@ -46,6 +46,7 @@ class CatalogOut(BaseModel):
     wheel_in: int | None
     brochure_url: str | None
     source_url: str | None
+    photos: list[dict[str, str]] | None = None
 
 
 @router.get("/public/vehicles", response_model=list[CatalogOut])
@@ -124,6 +125,7 @@ class CatalogIn(BaseModel):
     wheel_in: int | None = None
     brochure_url: str | None = None
     source_url: str | None = None
+    photos: list[dict[str, str]] | None = None
 
 
 @router.get("/admin/catalog", response_model=list[CatalogOut], dependencies=[Depends(require_admin)])

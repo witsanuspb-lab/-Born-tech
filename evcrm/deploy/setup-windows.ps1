@@ -15,10 +15,19 @@ $Target = Join-Path $env:USERPROFILE "zeekr-pach"
 $App    = Join-Path $Target "evcrm"
 
 function Step($msg) { Write-Host "`n==> $msg" -ForegroundColor Cyan }
+# Windows PowerShell 5.1 turns a redirected native stderr line into a terminating error when
+# $ErrorActionPreference is Stop. Run quiet probes with Continue and return only the exit code.
+function Quiet([scriptblock]$cmd) {
+    $old = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+    try { & $cmd *> $null; return $LASTEXITCODE } finally { $ErrorActionPreference = $old }
+}
+function Lines([scriptblock]$cmd) {   # stdout lines of a native command, stderr dropped
+    $old = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+    try { return @(& $cmd 2>$null) } finally { $ErrorActionPreference = $old }
+}
 
 Step "Checking Docker Desktop"
-docker info *> $null
-if ($LASTEXITCODE -ne 0) {
+if ((Quiet { docker info }) -ne 0) {
     Write-Host "Docker Desktop is not running. Open Docker Desktop, wait for 'Engine running', then run this again." -ForegroundColor Yellow
     return
 }
@@ -81,8 +90,8 @@ if (-not (Test-Path $envFile)) {
 
 # a cloudflared started by hand (docker run ... tunnel run) for the same tunnel would take half the
 # traffic and answer 502: stop it, the stack runs its own cloudflared next to caddy
-$strays = docker ps -q --filter "ancestor=cloudflare/cloudflared:latest" --filter "label=com.docker.compose.project=evcrm" 2>$null
-$all = docker ps -q --filter "ancestor=cloudflare/cloudflared:latest" 2>$null
+$strays = Lines { docker ps -q --filter "ancestor=cloudflare/cloudflared:latest" --filter "label=com.docker.compose.project=evcrm" }
+$all = Lines { docker ps -q --filter "ancestor=cloudflare/cloudflared:latest" }
 $standalone = @($all | Where-Object { $strays -notcontains $_ })
 if ($standalone.Count -gt 0) {
     Step "Stopping cloudflared containers started by hand (they would split the tunnel traffic)"
@@ -99,8 +108,7 @@ if ($LASTEXITCODE -ne 0) {
 Step "Waiting for the system to be ready"
 $ready = $false
 for ($i = 0; $i -lt 60; $i++) {
-    docker compose -f docker-compose.yml -f docker-compose.tunnel.yml exec -T api python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')" *> $null
-    if ($LASTEXITCODE -eq 0) { $ready = $true; break }
+    if ((Quiet { docker compose -f docker-compose.yml -f docker-compose.tunnel.yml exec -T api python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')" }) -eq 0) { $ready = $true; break }
     Start-Sleep -Seconds 3
 }
 docker compose -f docker-compose.yml -f docker-compose.tunnel.yml ps

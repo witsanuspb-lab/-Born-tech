@@ -4,6 +4,8 @@
 # Run as root on the server:
 #   curl -fsSL https://raw.githubusercontent.com/witsanuspb-lab/-Born-tech/claude/vibrant-turing-jg1hs9/evcrm/deploy/install.sh -o install.sh
 #   bash install.sh
+# or with the answers given up front (no questions asked):
+#   EVCRM_DOMAIN=borntech.online EVCRM_SHOP_PHONE=02-xxx-xxxx bash install.sh
 #
 # What it does: timezone Asia/Bangkok, swap (small servers), Docker, firewall 22/80/443,
 # downloads the code to /opt/born-tech, writes evcrm/.env (asks for domain + shop phone,
@@ -55,9 +57,12 @@ cd "$APP"
 
 if [ ! -f .env ]; then
   say "Shop settings (press Enter to skip optional ones)"
-  DOMAIN=$(ask "Domain for the website, e.g. borntech-ev.com (no https://)")
+  DOMAIN="${EVCRM_DOMAIN:-}"
+  [ -n "$DOMAIN" ] || DOMAIN=$(ask "Domain for the website, e.g. borntech.online (no https://)")
+  DOMAIN="${DOMAIN#https://}"; DOMAIN="${DOMAIN#http://}"; DOMAIN="${DOMAIN%%/*}"; DOMAIN="${DOMAIN#www.}"
   [ -n "$DOMAIN" ] || { echo "A domain is required for HTTPS"; exit 1; }
-  SHOP_PHONE=$(ask "Shop phone shown on the website (optional)")
+  SHOP_PHONE="${EVCRM_SHOP_PHONE-}"
+  [ -n "${EVCRM_SHOP_PHONE+set}" ] || SHOP_PHONE=$(ask "Shop phone shown on the website (optional)")
   PGPASS=$(openssl rand -hex 24)
   ADMIN_PASS=$(openssl rand -base64 18 | tr -dc 'A-Za-z0-9' | head -c 16)
   say "Hashing the admin password for Caddy"
@@ -91,16 +96,18 @@ else
   DOMAIN=$(grep -E '^DOMAIN=' .env | cut -d= -f2-)
 fi
 
-say "Checking DNS for $DOMAIN"
+say "Checking DNS for $DOMAIN and www.$DOMAIN"
 SERVER_IP=$(curl -fsS4 --max-time 5 https://ifconfig.me 2>/dev/null || hostname -I | awk '{print $1}')
-DNS_IP=$(getent ahostsv4 "$DOMAIN" | awk 'NR==1{print $1}' || true)
-if [ "$DNS_IP" != "$SERVER_IP" ]; then
-  echo "  ! $DOMAIN points to '${DNS_IP:-nothing}', this server is $SERVER_IP."
-  echo "    Add an A record: $DOMAIN -> $SERVER_IP at your domain registrar."
-  echo "    The site starts anyway; the HTTPS certificate is issued automatically once DNS is right."
-else
-  echo "  ok: $DOMAIN -> $SERVER_IP"
-fi
+for name in "$DOMAIN" "www.$DOMAIN"; do
+  DNS_IP=$(getent ahostsv4 "$name" | awk 'NR==1{print $1}' || true)
+  if [ "$DNS_IP" != "$SERVER_IP" ]; then
+    echo "  ! $name points to '${DNS_IP:-nothing}', this server is $SERVER_IP."
+    echo "    Add an A record at your domain registrar:  ${name%%$DOMAIN}@ -> $SERVER_IP" | sed 's/www\.@/www/'
+  else
+    echo "  ok: $name -> $SERVER_IP"
+  fi
+done
+echo "  (the site starts anyway; HTTPS certificates are issued automatically once DNS is right)"
 
 say "Building and starting (first time takes ~5 minutes)"
 docker compose up -d --build

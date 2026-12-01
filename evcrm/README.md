@@ -88,8 +88,11 @@ npm run dev                     # http://localhost:3000 (ส่ง /api แล�
 เข้าเซิร์ฟเวอร์ในฐานะ root (DigitalOcean: กด Console ในหน้า droplet) แล้ววาง:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/witsanuspb-lab/-Born-tech/claude/vibrant-turing-jg1hs9/evcrm/deploy/install.sh -o install.sh && bash install.sh
+curl -fsSL https://raw.githubusercontent.com/witsanuspb-lab/-Born-tech/claude/vibrant-turing-jg1hs9/evcrm/deploy/install.sh -o install.sh && EVCRM_DOMAIN=borntech.online bash install.sh
 ```
+
+DNS ที่ต้องตั้งก่อน (ที่ผู้ให้บริการโดเมน): A record `@` และ `www` ชี้ไปที่ IP ของเซิร์ฟเวอร์
+(`www.borntech.online` จะ redirect ไป `borntech.online` อัตโนมัติ)
 
 สคริปต์จะถามชื่อโดเมนและเบอร์ร้าน สร้างรหัสฐานข้อมูลและรหัสหลังร้านให้เอง ติดตั้ง Docker เปิดเว็บ
 ขอใบรับรอง HTTPS อัตโนมัติ และตั้ง cron ส่งเตือน 08:00 ทุกวัน — ตอนจบจะแสดงรหัสเข้าหลังร้าน ให้จดไว้

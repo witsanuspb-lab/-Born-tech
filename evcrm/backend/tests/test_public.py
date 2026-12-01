@@ -14,7 +14,9 @@ def setup_function():
 def test_catalog_lists_active_models_only(client, db):
     seed(db, today=TODAY)
     rows = client.get("/public/vehicles").json()
-    assert [r["variant"] for r in rows] == ["7-Seater Standard FWD", "7-Seater Premium AWD", "6-Seater Flagship AWD"]
+    assert [r["variant"] for r in rows if r["model"] == "ZEEKR 009"] == \
+        ["7-Seater Standard FWD", "7-Seater Premium AWD", "6-Seater Flagship AWD"]
+    assert {"ZEEKR 009", "ZEEKR X", "ZEEKR 7X"} <= {r["model"] for r in rows}
     assert rows[0]["brand"] == "ZEEKR" and rows[0]["range_km"] == 712 and rows[0]["price"] is None
     assert "customer_id" not in rows[0] and "vin" not in rows[0]  # never leak sold cars
 

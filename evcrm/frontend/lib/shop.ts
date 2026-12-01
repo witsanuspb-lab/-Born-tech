@@ -20,5 +20,8 @@ export const SHOP = {
   url: (env("SITE_URL") || (env("DOMAIN") && env("DOMAIN") !== "localhost" ? `https://${env("DOMAIN")}` : "http://localhost:3000")).replace(/\/$/, ""),
 };
 
+/** Google Search Console ownership check (HTML tag method). Public by design: it is in every page. */
+export const GOOGLE_SITE_VERIFICATION = env("GOOGLE_SITE_VERIFICATION") || "qZ5JEBoFP-r57kpjmeSkmMf0Vvi7TPap6vO5su-MPCA";
+
 /** Name on the back office (หลังร้าน); the storefront keeps SHOP.name. */
 export const ADMIN_NAME = "ZEEKR BY BORNTECH";

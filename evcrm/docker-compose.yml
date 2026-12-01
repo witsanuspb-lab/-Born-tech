@@ -62,6 +62,7 @@ services:
       SHOP_HOURS: ${SHOP_HOURS:-}
       SHOP_MAP_URL: ${SHOP_MAP_URL:-}
       SHOP_FACEBOOK_URL: ${SHOP_FACEBOOK_URL:-}
+      GOOGLE_SITE_VERIFICATION: ${GOOGLE_SITE_VERIFICATION:-}
       LINE_ADD_URL: ${LINE_ADD_URL:-}
     depends_on:
       - api

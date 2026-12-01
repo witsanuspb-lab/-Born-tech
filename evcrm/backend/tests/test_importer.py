@@ -64,7 +64,7 @@ def test_import_and_promote_flow(client, db):
     r = client.post(f"/admin/leads_raw/{leads[1]['id']}/promote",
                     json={"full_name": "x", "phone": "0812345678", "email": "a@b.co"})
     assert r.json()["merged"] is True
-    db.expire_all()
+    db.rollback()  # end the test session's snapshot before re-reading
     assert db.query(Customer).count() == 1
     assert db.query(Customer).one().email == "a@b.co"
     assert db.query(LeadRaw).filter_by(processed=False).count() == 0

@@ -31,17 +31,21 @@ def no_network(monkeypatch):
 
 
 @pytest.fixture
-def engine():
-    url = os.environ.get("TEST_DATABASE_URL", "sqlite+pysqlite:///:memory:")
-    kwargs = {}
-    if url.startswith("sqlite"):
-        from sqlalchemy.pool import StaticPool
-        kwargs = {"connect_args": {"check_same_thread": False}, "poolclass": StaticPool}
-    eng = create_engine(url, **kwargs)
-    if url.startswith("sqlite"):
+def engine(tmp_path):
+    url = os.environ.get("TEST_DATABASE_URL") or f"sqlite+pysqlite:///{tmp_path / 'test.db'}"
+    is_sqlite = url.startswith("sqlite")
+    eng = create_engine(url, connect_args={"check_same_thread": False, "timeout": 5} if is_sqlite else {})
+    if is_sqlite:
+        # pysqlite: let SQLAlchemy own BEGIN so SAVEPOINT/ROLLBACK behave like Postgres
         @event.listens_for(eng, "connect")
-        def _fk(conn, _):
+        def _connect(conn, _):
+            conn.isolation_level = None
             conn.execute("PRAGMA foreign_keys=ON")
+            conn.execute("PRAGMA journal_mode=WAL")
+
+        @event.listens_for(eng, "begin")
+        def _begin(conn):
+            conn.exec_driver_sql("BEGIN")
     dbmod.Base.metadata.drop_all(eng)
     dbmod.Base.metadata.create_all(eng)
     dbmod.configure(eng)

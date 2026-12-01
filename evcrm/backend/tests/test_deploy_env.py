@@ -41,3 +41,20 @@ def test_make_env_non_interactive(tmp_path, monkeypatch):
     env = (root / ".env").read_text()
     assert "CLOUDFLARE_TUNNEL_TOKEN=eyJabc" in env and "DOMAIN=zeekr-pach.borntech.online" in env
     assert make_env.main() == 1  # never overwrites
+
+
+def test_domain_and_phone_validation():
+    assert make_env.valid_domain("zeekr-pach.borntech.online")
+    assert make_env.valid_domain("https://www.Zeekr-Pach.borntech.online/")
+    assert not make_env.valid_domain(r"cd $env:USERPROFILE\zeekr-pach\evcrm")
+    assert not make_env.valid_domain("docker compose -f docker-compose.yml logs")
+    assert not make_env.valid_domain("localhost")
+    assert make_env.valid_phone("02-123-4567") and make_env.valid_phone("") and make_env.valid_phone("+66 81 234 5678")
+    assert not make_env.valid_phone("docker compose -f docker-compose.yml -f docker-compose.tunnel.yml logs")
+
+
+def test_ask_repeats_until_valid(monkeypatch):
+    answers = iter([r"cd $env:USERPROFILE\zeekr-pach\evcrm", "", ])
+    monkeypatch.setattr("builtins.input", lambda prompt: next(answers))
+    got = make_env.ask("Domain: ", "zeekr-pach.borntech.online", make_env.valid_domain, "bad", True)
+    assert got == "zeekr-pach.borntech.online"

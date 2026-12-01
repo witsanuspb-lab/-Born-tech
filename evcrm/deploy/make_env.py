@@ -43,7 +43,7 @@ def password(n: int) -> str:
 
 def build_env(template: str, domain: str, phone: str, token: str, admin_pass: str, pg_pass: str,
               hash_fn=bcrypt_hash) -> str:
-    domain = re.sub(r"^https?://", "", domain.strip()).split("/")[0].removeprefix("www.")
+    domain = normalize_domain(domain)
     values = {
         "APP_ENV": "production",
         "DOMAIN": domain,
@@ -61,6 +61,29 @@ def build_env(template: str, domain: str, phone: str, token: str, admin_pass: st
     return template
 
 
+def normalize_domain(d: str) -> str:
+    return re.sub(r"^https?://", "", d.strip().lower()).split("/")[0].removeprefix("www.")
+
+
+def valid_domain(d: str) -> bool:
+    return bool(re.fullmatch(r"[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+", normalize_domain(d)))
+
+
+def valid_phone(p: str) -> bool:
+    return bool(re.fullmatch(r"[0-9+\-() ]{0,20}", p.strip()))
+
+
+def ask(prompt: str, default: str, check, error: str, interactive: bool) -> str:
+    """Ask until the answer passes `check` (a pasted command must not become the domain)."""
+    if not interactive:
+        return default
+    while True:
+        answer = input(prompt).strip() or default
+        if check(answer):
+            return answer
+        print(error)
+
+
 def main() -> int:
     env_path = HERE / ".env"
     if env_path.exists():
@@ -70,11 +93,18 @@ def main() -> int:
     # Non-interactive use (an assistant or script running it): EVCRM_DOMAIN, EVCRM_SHOP_PHONE,
     # EVCRM_TUNNEL_TOKEN. Anything not given is asked for when a keyboard is attached.
     interactive = sys.stdin.isatty()
-    domain = os.environ.get("EVCRM_DOMAIN") or (
-        interactive and input("Domain [zeekr-pach.borntech.online]: ").strip()) or "zeekr-pach.borntech.online"
+    domain = os.environ.get("EVCRM_DOMAIN")
+    if domain is None:
+        domain = ask("Domain [zeekr-pach.borntech.online]: ", "zeekr-pach.borntech.online", valid_domain,
+                     "That is not a domain name (example: zeekr-pach.borntech.online). Press Enter for the default.",
+                     interactive)
+    elif not valid_domain(domain):
+        print(f"EVCRM_DOMAIN is not a domain name: {domain!r}")
+        return 1
     phone = os.environ.get("EVCRM_SHOP_PHONE")
     if phone is None:
-        phone = input("Shop phone shown on the website (optional): ") if interactive else ""
+        phone = ask("Shop phone shown on the website (optional, Enter to skip): ", "", valid_phone,
+                    "Only digits, spaces, + - ( ) please, e.g. 02-123-4567. Press Enter to skip.", interactive)
     token = os.environ.get("EVCRM_TUNNEL_TOKEN", "").strip()
     if not token and interactive:
         token = getpass.getpass("Cloudflare Tunnel token (paste, it stays hidden): ").strip()

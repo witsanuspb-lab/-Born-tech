@@ -119,29 +119,33 @@ DNS ที่ต้องตั้งก่อน (ที่ผู้ให้�
 
 1. ติดตั้ง **Docker Desktop** และใน Settings → General ติ๊ก *Start Docker Desktop when you sign in*
 2. ปิด Sleep: Windows → Settings → System → Power → Sleep = *Never* / Mac → System Settings → Energy → *Prevent automatic sleeping*
-3. ดาวน์โหลดโค้ด: https://github.com/witsanuspb-lab/-Born-tech → เลือก branch `claude/vibrant-turing-jg1hs9`
-   → Code → Download ZIP → แตกไฟล์ แล้วเปิด PowerShell (Windows) หรือ Terminal (Mac) ในโฟลเดอร์ `evcrm`
-4. **สร้าง Tunnel ใน Cloudflare:** Zero Trust → Networks → Tunnels → *Create a tunnel* → Cloudflared
+3. **สร้าง Tunnel ใน Cloudflare:** Zero Trust → Networks → Tunnels → *Create a tunnel* → Cloudflared
    → ตั้งชื่อ `zeekr-pach` → เลือก **Docker** → คัดลอก token (ข้อความยาวหลัง `--token`)
    → แท็บ *Public Hostnames* เพิ่ม 2 รายการ: `zeekr-pach.online` และ `www.zeekr-pach.online` → Service **HTTP** → `caddy:80`
    (ถ้ามี A record ของ `@` หรือ `www` อยู่แล้วใน DNS ให้ลบก่อน — Cloudflare จะสร้าง record ของ Tunnel ให้เอง)
-5. สร้างไฟล์ตั้งค่า (ถามโดเมน เบอร์ร้าน และ token แล้วสร้างรหัสผ่านให้เอง — จดรหัสหลังร้านที่แสดงตอนจบ):
-   - Windows (PowerShell):
+4. **วางคำสั่งเดียว** — ดาวน์โหลดโค้ด สร้างไฟล์ตั้งค่า (ถามโดเมน เบอร์ร้าน token) และเปิดเว็บให้เอง:
+   - Windows: เปิด **PowerShell** แล้ววาง
      ```
-     docker run --rm -it -v "${PWD}:/app" -w /app python:3.12-slim sh -c "pip install -q bcrypt && python deploy/make_env.py"
+     irm https://raw.githubusercontent.com/witsanuspb-lab/-Born-tech/claude/vibrant-turing-jg1hs9/evcrm/deploy/setup-windows.ps1 | iex
      ```
-   - Mac / Linux:
+   - Mac: เปิด **Terminal** แล้ววาง
      ```bash
-     docker run --rm -it -v "$PWD:/app" -w /app python:3.12-slim sh -c "pip install -q bcrypt && python deploy/make_env.py"
+     curl -fsSL https://raw.githubusercontent.com/witsanuspb-lab/-Born-tech/claude/vibrant-turing-jg1hs9/evcrm/deploy/setup-mac.sh -o setup-mac.sh && bash setup-mac.sh
      ```
-6. เปิดระบบ (ครั้งแรกประมาณ 5–10 นาที):
-   ```bash
-   docker compose -f docker-compose.yml -f docker-compose.tunnel.yml up -d --build
-   ```
-7. เปิด https://zeekr-pach.online — หลังร้านที่ https://zeekr-pach.online/admin
+   ติดตั้งไว้ที่ `C:\Users\<ชื่อ>\zeekr-pach` (Mac: `~/zeekr-pach`) — ไม่ใช้ Documents เพราะ OneDrive/iCloud จะซิงก์ไฟล์รหัสผ่านขึ้นคลาวด์
+   ตอนจบจะแสดงที่อยู่เว็บ และรหัสหลังร้านอยู่ใน `.env` (บรรทัด `ADMIN_PASSWORD`) — **อัปเดตโค้ด: รันคำสั่งเดิมซ้ำ** (ไฟล์ `.env` และข้อมูลไม่หาย)
 
-ตัวส่งเตือน 08:00 อยู่ใน container `worker` (ไม่ต้องตั้ง cron) · อัปเดตโค้ด: ดาวน์โหลด ZIP ใหม่ทับ
-(เก็บไฟล์ `.env` เดิมไว้) แล้วรันข้อ 6 ซ้ำ
+<details><summary>ทำเองทีละขั้น (แทนข้อ 4)</summary>
+
+ดาวน์โหลด ZIP ของ branch `claude/vibrant-turing-jg1hs9` แตกไฟล์ เปิด PowerShell/Terminal ในโฟลเดอร์ `evcrm` แล้ว:
+
+- สร้าง `.env`: `docker run --rm -it -v "${PWD}:/app" -w /app python:3.12-slim sh -c "pip install -q bcrypt && python deploy/make_env.py"`
+  (Mac ใช้ `"$PWD:/app"`)
+- เปิดระบบ: `docker compose -f docker-compose.yml -f docker-compose.tunnel.yml up -d --build`
+
+</details>
+
+ตัวส่งเตือน 08:00 อยู่ใน container `worker` (ไม่ต้องตั้ง cron) · อัปเดตโค้ด: รันคำสั่งในข้อ 4 ซ้ำ
 
 ## ติดตั้งบน DigitalOcean droplet
 

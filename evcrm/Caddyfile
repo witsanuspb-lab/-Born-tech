@@ -1,0 +1,36 @@
+# Caddy obtains and renews the TLS certificate for {$DOMAIN} automatically.
+{$DOMAIN} {
+	encode gzip
+
+	# LINE platform -> webhook (signature checked by the API itself)
+	handle /line/webhook {
+		reverse_proxy api:8000
+	}
+
+	# Admin API: browser basic-auth, then /admin/api/x -> api:/admin/x
+	handle /admin/api/* {
+		basic_auth {
+			{$ADMIN_USER} {$ADMIN_PASSWORD_HASH}
+		}
+		uri replace /admin/api/ /admin/
+		reverse_proxy api:8000
+	}
+
+	# Admin pages (Next.js) behind the same basic-auth realm
+	handle /admin* {
+		basic_auth {
+			{$ADMIN_USER} {$ADMIN_PASSWORD_HASH}
+		}
+		reverse_proxy web:3000
+	}
+
+	# Public + LIFF API: /api/x -> api:/x
+	handle_path /api/* {
+		reverse_proxy api:8000
+	}
+
+	# Storefront and LIFF pages
+	handle {
+		reverse_proxy web:3000
+	}
+}

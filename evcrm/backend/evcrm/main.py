@@ -1,0 +1,22 @@
+from __future__ import annotations
+
+from fastapi import FastAPI
+
+from .settings import get_settings
+
+
+def create_app() -> FastAPI:
+    settings = get_settings()
+    if settings.app_env == "production" and not settings.admin_password:
+        raise RuntimeError("ADMIN_PASSWORD must be set when APP_ENV=production")
+
+    app = FastAPI(title="evcrm", docs_url="/docs" if settings.app_env != "production" else None)
+
+    @app.get("/health")
+    def health() -> dict[str, str]:
+        return {"status": "ok"}
+
+    return app
+
+
+app = create_app()

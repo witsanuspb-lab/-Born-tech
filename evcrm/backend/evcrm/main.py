@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from fastapi import FastAPI
 
-from .api import admin, admin_leads, liff, public, webhook
+from .api import admin, admin_leads, liff, pdpa, public, webhook
 from .settings import get_settings
 
 
@@ -22,6 +22,7 @@ def create_app() -> FastAPI:
     app.include_router(liff.router)
     app.include_router(webhook.router)
     app.include_router(public.router)
+    app.include_router(pdpa.router)
 
     return app
 

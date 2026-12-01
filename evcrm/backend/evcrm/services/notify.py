@@ -16,6 +16,7 @@ from .line import LineClient, LineError
 from .messages import ReminderContent
 from .reminders import SendError, SendResult
 
+_AUTO = object()
 RETRY_NS = uuid.UUID("6f1c6b0e-6a4f-4c39-9d0e-2f5b1a6c7e11")
 
 
@@ -43,13 +44,14 @@ def log_message(db: Session, **kw) -> MessageLog:
 
 
 class ProviderNotifier:
-    def __init__(self, db: Session, settings: Settings, line: LineClient | None = None, email=None):
+    def __init__(self, db: Session, settings: Settings, line: LineClient | None = None, email=_AUTO):
+        """email: an EmailSender, None to disable email, or omitted to build from settings."""
         self.db, self.s = db, settings
         self.line = line if line is not None else LineClient(settings)
+        if email is _AUTO:
+            from .email import build_email_sender
+            email = build_email_sender(settings)
         self.email = email
-        if email is None:
-            from .email import build_email_sender  # step 7
-            self.email = build_email_sender(settings)
 
     @property
     def configured_channels(self) -> list[ReminderChannel]:

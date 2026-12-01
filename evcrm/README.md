@@ -1,0 +1,240 @@
+# evcrm — ระบบขายรถ EV + เตือนต่อประกัน
+
+เว็บหน้าร้านขายรถยนต์ไฟฟ้า + ระบบเก็บวันครบกำหนด พ.ร.บ. / ภาษี / ประกัน ของลูกค้าทุกคัน
+แล้วส่งเตือนทาง LINE (สำรองด้วยอีเมล) ก่อนครบกำหนด เพื่อขายประกันปีถัดไป
+
+```
+evcrm/
+├── backend/            FastAPI + SQLAlchemy + Alembic (Python 3.12)
+│   ├── evcrm/          โค้ดหลัก (api/, services/, worker.py, seed.py, line_setup.py)
+│   ├── alembic/        migrations
+│   └── tests/          pytest (ไม่เรียก LINE / อีเมลจริง)
+├── frontend/           Next.js 14 (หน้าร้าน, หลังร้าน /admin, หน้า LIFF)
+├── docker-compose.yml  db + api + web + caddy
+├── Caddyfile           reverse proxy + TLS อัตโนมัติ + basic-auth หลังร้าน
+└── .env.example        ตัวแปรทั้งหมด (ห้าม commit ไฟล์ .env จริง)
+```
+
+## เส้นทาง URL (ผ่าน Caddy)
+
+| URL | ไปที่ | หมายเหตุ |
+|-----|------|---------|
+| `/` | หน้าร้าน (Next.js) | แคตาล็อก + ฟอร์มจองทดลองขับ |
+| `/liff/register` | หน้า LIFF (Next.js) | ใช้เป็น LIFF Endpoint URL |
+| `/admin`, `/admin/import` | หลังร้าน (Next.js) | ล็อกด้วย basic-auth |
+| `/admin/api/*` | API `/admin/*` | ล็อกด้วย basic-auth ทั้งที่ Caddy และที่ API |
+| `/api/*` | API (ตัด `/api` ออก) | `/api/public/...`, `/api/liff/...` |
+| `/line/webhook` | API | ตรวจ `X-Line-Signature` ก่อนทุกครั้ง |
+
+## ตัวแปรใน `.env`
+
+คัดลอก `cp .env.example .env` แล้วกรอก
+
+| ตัวแปร | ใช้ทำอะไร |
+|-------|----------|
+| `APP_ENV` | `production` บนเซิร์ฟเวอร์ (บังคับให้ต้องมี `ADMIN_PASSWORD`, ปิดหน้า /docs) |
+| `DOMAIN` | โดเมนร้าน เช่น `shop.example.com` — Caddy ขอใบรับรอง TLS ให้เอง |
+| `PUBLIC_BASE_URL` | `https://` + โดเมน |
+| `SHOP_NAME`, `SHOP_PHONE` | ชื่อร้าน/เบอร์ ที่ใส่ท้ายข้อความเตือน |
+| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | ฐานข้อมูล (compose สร้าง `DATABASE_URL` ให้) |
+| `DATABASE_URL` | ใช้เฉพาะตอนรัน API นอก docker |
+| `ADMIN_USER`, `ADMIN_PASSWORD` | ล็อกอินหลังร้าน (API ตรวจ) |
+| `ADMIN_PASSWORD_HASH` | bcrypt ของรหัสเดียวกัน (Caddy ตรวจ) — ดูวิธีสร้างด้านล่าง |
+| `REMINDER_OFFSETS` | จุดเตือน (วันเทียบกับวันครบกำหนด) ค่าเริ่มต้น `-60,-30,-14,-7,0,7` |
+| `REMINDER_OFFSETS_COMPULSORY` | จุดเตือนเฉพาะ พ.ร.บ./ภาษี ว่าง = ใช้ค่าเดียวกับด้านบน, ประหยัดโควตา: `-60,-30,-7,0` |
+| `ROLLOVER_GRACE_DAYS` | เลยวันครบกำหนดกี่วันโดยไม่มีผล (ต่อ/ไม่ต่อ) แล้วปิดเป็น `lapsed` และเปิดปีถัดไปแบบประมาณการ (ค่าเริ่มต้น 30) |
+| `LINE_CHANNEL_ID`, `LINE_CHANNEL_SECRET`, `LINE_CHANNEL_ACCESS_TOKEN` | Messaging API channel |
+| `LINE_LIFF_ID`, `LINE_LOGIN_CHANNEL_ID` | LIFF app และ LINE Login channel ที่เป็นเจ้าของ LIFF (ใช้ตรวจ ID token) |
+| `LINE_MONTHLY_QUOTA` | โควตาข้อความ/เดือนของแพ็กเกจ: Free 300, Basic 15000, Pro 35000 |
+| `EMAIL_PROVIDER` | `resend` หรือ `brevo` (ว่าง = ปิดอีเมล) |
+| `EMAIL_API_KEY` | API key ของผู้ให้บริการอีเมล |
+| `EMAIL_FROM`, `EMAIL_FROM_NAME` | ผู้ส่ง เช่น `noreply@โดเมน` |
+| `EMAIL_REPLY_TO` | อีเมลคนจริง ให้ลูกค้ากดตอบกลับได้ |
+| `SMS_WEBHOOK_URL`, `SMS_WEBHOOK_TOKEN` | (ไม่บังคับ) เกตเวย์ SMS สำหรับส่ง OTP: ระบบ POST JSON `{"to","message"}` |
+| `CONSENT_TEXT_VERSION` | เวอร์ชันข้อความยินยอม PDPA — **เปลี่ยนทุกครั้งที่แก้ข้อความ** ใน `backend/evcrm/consent_text.py` |
+
+## รันบนเครื่องตัวเอง (พัฒนา)
+
+ต้องมี Python 3.12+, Node 20+, PostgreSQL 16
+
+```bash
+# ฐานข้อมูล (หรือใช้ docker compose up -d db)
+createuser -P evcrm && createdb -O evcrm evcrm
+
+cd backend
+pip install -r requirements.txt
+export DATABASE_URL=postgresql+psycopg://evcrm:รหัส@localhost:5432/evcrm
+alembic upgrade head
+python -m evcrm.seed            # ข้อมูลตัวอย่าง (ลูกค้า 5 ราย + รุ่นรถ 3 รุ่น)
+uvicorn evcrm.main:app --reload --port 8000
+```
+
+อีกเทอร์มินัล:
+
+```bash
+cd frontend
+npm install
+npm run dev                     # http://localhost:3000 (ส่ง /api และ /admin/api ไปที่ :8000 ให้เอง)
+```
+
+- ไม่ตั้ง `ADMIN_PASSWORD` และ `APP_ENV` ไม่ใช่ `production` → หลังร้านเปิดโดยไม่ถามรหัส (เฉพาะตอนพัฒนา)
+- ทดสอบหน้า LIFF โดยไม่มี LINE: เปิด `http://localhost:3000/liff/register?dev_token=dev:Utest`
+  รหัส OTP จะพิมพ์ใน log ของ API (`[dev] OTP for ...`)
+- เอกสาร API อัตโนมัติ: `http://localhost:8000/docs`
+
+## ติดตั้งบน DigitalOcean droplet
+
+1. สร้าง droplet Ubuntu, ติดตั้ง Docker + compose plugin
+2. ชี้ A record ของโดเมนมาที่ IP ของ droplet (ต้องทำก่อน Caddy จึงจะขอใบรับรองได้)
+3. ตั้งเวลาเครื่องเป็นเวลาไทย (cron ใช้เวลาเครื่อง):
+   ```bash
+   sudo timedatectl set-timezone Asia/Bangkok
+   ```
+4. วางโค้ดไว้ที่ `/opt/evcrm`, สร้าง `.env` จาก `.env.example`
+5. สร้าง hash รหัสหลังร้านให้ Caddy แล้วใส่ใน `ADMIN_PASSWORD_HASH` (ใส่ `$` ใน .env ได้ตรง ๆ):
+   ```bash
+   docker run --rm caddy:2-alpine caddy hash-password --plaintext 'รหัสเดียวกับ ADMIN_PASSWORD'
+   ```
+6. เปิดระบบ (API รัน `alembic upgrade head` ให้เองทุกครั้งที่สตาร์ต):
+   ```bash
+   docker compose up -d --build
+   ```
+
+## Migration
+
+```bash
+# บนเซิร์ฟเวอร์ (ปกติไม่ต้อง เพราะ API migrate ตอนสตาร์ต)
+docker compose run --rm api alembic upgrade head
+
+# สร้าง migration ใหม่หลังแก้ models.py (บนเครื่องพัฒนา)
+cd backend && alembic revision --autogenerate -m "อธิบายการเปลี่ยนแปลง"
+```
+
+## ตัวส่งเตือนรายวัน (cron)
+
+worker ทำ 3 อย่างตามลำดับ: ปิดกรมธรรม์ที่เลยกำหนดนานแล้ว → สร้างรายการเตือนที่ถึงวัน → ส่ง และบันทึก log
+
+ลองดูก่อนว่าจะส่งอะไร (ไม่เขียนอะไรลงฐานข้อมูล ไม่ส่งจริง):
+
+```bash
+docker compose run --rm -T api python -m evcrm.worker run --dry-run
+```
+
+ติดตั้ง cron บน droplet (`crontab -e`) ให้รัน 08:00 ทุกวัน:
+
+```
+0 8 * * * cd /opt/evcrm && /usr/bin/docker compose run --rm -T api python -m evcrm.worker run >> /var/log/evcrm-worker.log 2>&1
+```
+
+- รันซ้ำในวันเดียวกันได้ ไม่ส่งซ้ำ (กุญแจไม่ซ้ำ `policy_id + offset_days + end_date`)
+- มีล็อกกันรันซ้อน 2 ตัวพร้อมกัน
+- ถ้ายังไม่ได้ตั้งค่า LINE หรืออีเมลเลย worker จะหยุดพร้อมแจ้งเตือน (ไม่ทำเครื่องหมายว่าข้าม)
+- ทดสอบวันอื่น: `--date 2026-12-15 --dry-run`
+
+## ตั้งค่า LINE
+
+ทำตามเอกสารชุดที่ 2 ข้อ C จากนั้น:
+
+1. **Messaging API channel** → ใส่ `LINE_CHANNEL_ID`, `LINE_CHANNEL_SECRET`, `LINE_CHANNEL_ACCESS_TOKEN` (long-lived)
+2. **Webhook URL** = `https://โดเมน/line/webhook` → เปิด Use webhook → กด Verify ต้องขึ้น Success
+3. ใน LINE Official Account Manager: **ปิดตอบกลับอัตโนมัติ** (ถ้าไม่ปิด บอทจะเงียบโดยไม่มี error)
+   เปิดโหมดแชทไว้ได้ พนักงานตอบลูกค้าในแชทได้ตามปกติ ระบบแค่บันทึกข้อความเข้าประวัติลูกค้า
+4. **LIFF app** (อยู่ใน LINE Login channel ใต้ Provider เดียวกัน):
+   - Endpoint URL = `https://โดเมน/liff/register`
+   - Scope = `profile` + `openid`
+   - ใส่ `LINE_LIFF_ID` และ `LINE_LOGIN_CHANNEL_ID` (Channel ID ของ LINE Login channel)
+5. ตรวจว่า token ใช้ได้ + ดูโควตา:
+   ```bash
+   docker compose run --rm api python -m evcrm.line_setup check
+   ```
+6. **Rich menu 3 ช่อง** (ต่อประกัน / นัดเข้าศูนย์ / คุยกับพนักงาน) รูปขนาด 2500×843 px แบ่ง 3 ช่องเท่ากัน:
+   ```bash
+   docker compose run --rm -v $PWD/menu.png:/menu.png api python -m evcrm.line_setup richmenu --image /menu.png
+   # ยังไม่มีรูป: --placeholder (สีพื้น 3 ช่อง ไม่มีตัวหนังสือ ใช้ทดสอบเท่านั้น)
+   ```
+7. **QR code** สำหรับติดในรถ/ใบส่งมอบ: ใช้ QR ของลิงก์ `https://liff.line.me/<LIFF_ID>`
+   (สแกนแล้วเปิดหน้าลงทะเบียนทันที ถ้ายังไม่ได้แอด OA ให้เปิด "Add friend option" ใน LIFF)
+
+### ตอนส่งมอบรถ
+
+ลูกค้าสแกน QR → เปิดหน้า "ลงทะเบียนรับประกันแบตเตอรี่ 8 ปี" → กรอกเบอร์ → ใส่รหัส 6 หลัก → ติ๊กความยินยอม 2 ช่อง
+
+รหัส 6 หลักส่งทาง SMS (ถ้าตั้ง `SMS_WEBHOOK_URL`) → อีเมลของลูกค้า → ถ้าไม่มีทั้งคู่
+พนักงานกดปุ่ม **"รหัส LINE"** ที่การ์ดลูกค้าในหน้าหลังร้าน แล้วบอกรหัสให้ลูกค้า (ใช้ได้ 10 นาที)
+
+### โควตาข้อความ
+
+- ส่ง push 1 ข้อความ = ใช้โควตา 1 ต่อผู้รับ 1 คน → ทุก push บันทึกใน `message_log` (`counts_quota=true`)
+- การตอบกลับ (reply) เมื่อลูกค้ากดปุ่ม/พิมพ์มา **ไม่ใช้โควตา** → ทุกปุ่มใน Flex เป็น postback ที่ระบบตอบกลับฟรี
+- หน้าหลังร้านแสดง "โควตา LINE เดือนนี้ ใช้ไป / ทั้งหมด" (`GET /admin/stats`, เพิ่ม `?live=1` เพื่อดึงตัวเลขจริงจาก LINE)
+- เมื่อใช้ครบ `LINE_MONTHLY_QUOTA` หรือ LINE ตอบว่าเต็ม ระบบหยุดส่ง LINE ในรอบนั้นและส่งอีเมลแทน
+
+## ตั้งค่าอีเมล
+
+1. สมัคร Resend หรือ Brevo → ยืนยันโดเมน → เอา API key ใส่ `EMAIL_API_KEY`
+2. ใส่ DNS ให้ครบ **SPF, DKIM, DMARC** ตามที่ผู้ให้บริการบอก (ไม่ใส่ = เมลเข้า junk)
+3. `EMAIL_FROM=noreply@โดเมน` และ `EMAIL_REPLY_TO=อีเมลพนักงานจริง`
+
+อีเมลใช้เมื่อ: ลูกค้าไม่ได้ผูก LINE, ส่ง LINE ไม่สำเร็จ, โควตา LINE หมด, และส่ง OTP
+
+## กฎธุรกิจที่ระบบบังคับใช้
+
+- ลูกค้า 1 คน : รถหลายคัน : กรมธรรม์หลายฉบับ — วันหมดอายุอยู่ที่ `policies` เท่านั้น ไม่มีบน `vehicles`
+- **วันที่ประมาณการ**: รู้วันจดทะเบียนแต่ไม่รู้วันหมด พ.ร.บ./ภาษี → ระบบสร้างให้ `end_date` = วันครบรอบจดทะเบียนครั้งถัดไป, `is_estimated=true`
+  ข้อความเตือนจะ **ขอให้ลูกค้าตรวจเล่มทะเบียนแล้วตอบกลับวันที่** แทนการยืนยันวันเอง
+  พนักงานแก้วันที่ในหน้าหลังร้าน = ยืนยันแล้ว (`is_estimated=false`)
+- **จุดเตือน** -60, -30, -14, -7, 0, +7 วัน ถ้าใส่ข้อมูลช้าจนพลาดหลายจุด ส่งเฉพาะจุดล่าสุด (ไม่ยิงรวดเดียวหลายข้อความ)
+- **ความยินยอม**: พ.ร.บ. และภาษี (ภาระตามกฎหมาย) = ข้อความเพื่อการบริการ ส่งได้โดยไม่ต้องมีความยินยอมการตลาด
+  ประกันภาคสมัครใจ / แบตเตอรี่ / เครื่องชาร์จ (ขายสินค้า) = การตลาด ส่งเฉพาะเมื่อมี `consents` purpose=marketing granted=true ล่าสุด
+  ถ้าไม่มี → `status=skipped` พร้อมเหตุผลใน `error` · ลูกค้าที่ถอนความยินยอมเพื่อการบริการไว้ชัดเจนก็จะไม่ได้รับเช่นกัน
+  (แก้การจัดกลุ่มได้ที่ `SERVICE_KINDS` ใน `backend/evcrm/models.py`)
+- **ต่ออายุ** (`POST /admin/policies/{id}/renew`): ปิดฉบับเดิมเป็น `renewed` เปิดฉบับปีถัดไป ยกบริษัทประกันเดิมมา
+- **ไม่ต่อ** (`POST /admin/policies/{id}/lost`): บันทึกเหตุผล และเปิดฉบับประมาณการปีหน้าไว้ เพื่อมีโอกาสเสนอใหม่
+- เลยกำหนด `ROLLOVER_GRACE_DAYS` วันโดยไม่มีผล → `lapsed` + เปิดปีถัดไปแบบประมาณการอัตโนมัติ
+
+## API หลัก
+
+| Method | Path | |
+|--------|------|-|
+| POST | `/public/leads` | ฟอร์มหน้าร้าน → `leads_raw` (source=storefront) |
+| GET | `/public/vehicles` | แคตาล็อก (ตาราง `catalog_models`, แยกจากรถลูกค้า) |
+| GET | `/liff/config` · POST `/liff/otp` · POST `/liff/register` | ลงทะเบียนผ่าน LIFF |
+| POST | `/line/webhook` | LINE webhook |
+| GET | `/admin/expiring?days=60` | รายการโทรตาม `end_date` |
+| CRUD | `/admin/customers`, `/admin/vehicles`, `/admin/policies` | |
+| POST | `/admin/policies/{id}/renew` · `/lost` | |
+| POST | `/admin/leads_raw/import` · GET `/admin/leads_raw` · POST `/{id}/promote` · `/{id}/discard` | นำเข้าข้อมูลเก่า |
+| GET | `/admin/stats` | อัตราต่ออายุ, ค่าคอม, โควตา LINE |
+| POST | `/admin/customers/{id}/handover-code` | รหัสลงทะเบียนสำหรับพนักงานหน้าร้าน |
+| GET | `/admin/pdpa/export/{customer_id}` | ไฟล์ JSON ข้อมูลทั้งหมดของลูกค้า |
+| DELETE | `/admin/pdpa/{customer_id}?mode=anonymize\|hard` | ลบข้อมูลตามคำขอ |
+
+**PDPA delete** ค่าเริ่มต้น `anonymize`: ลบชื่อ เบอร์ อีเมล LINE ที่อยู่ ทะเบียนรถ เลขกรมธรรม์ ประวัติการคุย
+แถวนำเข้า และ OTP — เก็บยอดขาย/เบี้ย/ค่าคอมไว้สำหรับบัญชี และหยุดการติดต่อทั้งหมด
+`mode=hard` ลบลูกค้าและทุกอย่างที่ผูกอยู่ทิ้งทั้งหมด
+
+## นำเข้าข้อมูลลูกค้าเดิม
+
+หน้า `/admin/import`: คัดลอกแถวจาก Google Sheet (รวมหัวตาราง) วางแล้วกด "นำเข้า"
+ข้อมูลเข้าตาราง `leads_raw` ทันทีโดยไม่ตรวจอะไร (นำเข้าไม่มีวันล้ม) จากนั้นตรวจและกด "ยืนยันเป็นลูกค้า" ทีละแถว
+ระบบเดาช่องจากหัวตาราง (ชื่อ, เบอร์โทร, รุ่นรถ, ทะเบียน, วันจดทะเบียน, วันหมด พ.ร.บ. ...) และอ่านวันที่ พ.ศ. ได้ เช่น `15/03/2567`
+เบอร์ซ้ำกับลูกค้าเดิม → รวมเข้าคนเดิม
+
+## ทดสอบ
+
+```bash
+cd backend
+pytest                                         # SQLite ชั่วคราว
+TEST_DATABASE_URL=postgresql+psycopg://... pytest   # ทดสอบกับ Postgres จริง
+```
+
+ครอบคลุม: การคำนวณจุดเตือน, ไม่ส่งซ้ำเมื่อรันซ้ำ, วันที่ประมาณการและการเลื่อนไปปีถัดไป,
+ด่านความยินยอม, การตรวจลายเซ็น webhook, LIFF/OTP, โควตา, อีเมล, PDPA
+เทสต์ทุกตัวถูกบล็อกไม่ให้ออกอินเทอร์เน็ต — LINE และอีเมลถูกจำลองด้วย `httpx.MockTransport`
+
+Frontend: `cd frontend && npm run typecheck && npm run build`
+
+## หมายเหตุ
+
+- ข้อมูลแคตาล็อกใน `seed.py` เป็นตัวอย่าง แก้รุ่น/ราคาจริงผ่าน `POST/PATCH /admin/catalog`
+- ราคาแพ็กเกจ LINE OA เปลี่ยนได้ ตรวจหน้า LINE for Business ก่อนตั้ง `LINE_MONTHLY_QUOTA`

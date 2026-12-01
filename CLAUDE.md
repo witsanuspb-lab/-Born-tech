@@ -112,3 +112,18 @@ The Orchestrator also has `save_memory`, `recall_memory`, and `list_memories` to
 - To add a new agent: see `SKILL.md` for the complete 5-step checklist.
 - Verbose mode prints each dispatch step; uses Rich styled output via `utils/display.console`.
 - `team.last_trace` returns the ordered list of agent calls made during the last `run()`.
+
+## evcrm/ — EV dealership + insurance-renewal CRM
+
+A separate project in `evcrm/` (unrelated to the agent system above). See `evcrm/README.md` (Thai) for setup.
+
+```bash
+cd evcrm/backend && pytest                      # 76 tests, SQLite; set TEST_DATABASE_URL for Postgres
+cd evcrm/backend && python -m evcrm.worker run --dry-run
+cd evcrm/frontend && npm run typecheck && npm run build
+```
+
+- Backend: FastAPI app `evcrm/backend/evcrm/main.py`; business rules live in `services/` (`reminders.py`, `policies.py`, `notify.py`).
+- Policy dates live only on `policies`, never on `vehicles`. Reminders are unique on `(policy_id, offset_days, end_date)`.
+- Tests must never reach LINE or email: `tests/conftest.py` blocks real HTTP; fake providers with `httpx.MockTransport`.
+- Schema changes need an Alembic migration in `evcrm/backend/alembic/versions/`.

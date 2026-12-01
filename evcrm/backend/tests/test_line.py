@@ -199,8 +199,7 @@ S = Settings(line_channel_secret=SECRET, line_channel_access_token="tok", line_m
 def test_push_sends_flex_with_retry_key_and_logs_quota(db):
     c, p = customer(db, line_user_id="U1")
     f = FakeLine()
-    n = ProviderNotifier(db, S, line=f.client(S), email=False)
-    n.email = None
+    n = ProviderNotifier(db, S, line=f.client(S), email=None)
     run(db, TODAY, S, n, dry_run=False)
     (req,) = [r for r in f.requests if r.url.path == "/v2/bot/message/push"]
     body = json.loads(req.content)
@@ -218,8 +217,7 @@ def test_estimated_flex_asks_to_confirm(db):
     p.is_estimated = True
     db.commit()
     f = FakeLine()
-    n = ProviderNotifier(db, S, line=f.client(S), email=False)
-    n.email = None
+    n = ProviderNotifier(db, S, line=f.client(S), email=None)
     run(db, TODAY, S, n, dry_run=False)
     bubble = json.dumps(f.bodies("/v2/bot/message/push")[0], ensure_ascii=False)
     assert "action=confirm_date" in bubble and "ประมาณ" in bubble and "เล่มทะเบียน" in bubble
@@ -229,8 +227,7 @@ def test_line_monthly_limit_marks_failed_and_stops(db):
     customer(db, line_user_id="U1")
     customer(db, line_user_id="U2", phone="0899999999")
     f = FakeLine(push_status=429, push_body={"message": "You have reached your monthly limit."})
-    n = ProviderNotifier(db, S, line=f.client(S), email=False)
-    n.email = None
+    n = ProviderNotifier(db, S, line=f.client(S), email=None)
     summary = run(db, TODAY, S, n, dry_run=False)
     assert summary.failed == 1 and summary.skipped == 1  # second: no channel left this run
     assert len(f.bodies("/v2/bot/message/push")) == 1
@@ -240,8 +237,7 @@ def test_local_quota_cap_blocks_push_before_calling_line(db):
     for i in range(3):
         customer(db, line_user_id=f"U{i}", phone=f"081000000{i}")
     f = FakeLine()
-    n = ProviderNotifier(db, S, line=f.client(S), email=False)
-    n.email = None
+    n = ProviderNotifier(db, S, line=f.client(S), email=None)
     run(db, TODAY, S, n, dry_run=False)
     assert len(f.bodies("/v2/bot/message/push")) == 2  # LINE_MONTHLY_QUOTA=2
 

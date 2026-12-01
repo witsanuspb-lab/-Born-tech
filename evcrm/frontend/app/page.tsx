@@ -14,9 +14,9 @@ type Model = {
 
 export const revalidate = 300;
 
-const SHOP = process.env.NEXT_PUBLIC_SHOP_NAME || "BORN TECH EV";
-const PHONE = process.env.NEXT_PUBLIC_SHOP_PHONE || "";
-const LINE_URL = process.env.NEXT_PUBLIC_LINE_ADD_URL || "";
+const SHOP = process.env.SHOP_NAME || "BORN TECH EV";
+const PHONE = process.env.SHOP_PHONE || "";
+const LINE_URL = process.env.LINE_ADD_URL || "";
 
 async function getCatalog(): Promise<Model[]> {
   try {

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { adminFetch } from "@/lib/api";
 
@@ -14,6 +15,7 @@ export default function ImportPage() {
   const [text, setText] = useState("");
   const [msg, setMsg] = useState("");
   const [leads, setLeads] = useState<Lead[]>([]);
+  const [done, setDone] = useState<{ id: number; name: string } | null>(null);
 
   const load = useCallback(() => {
     adminFetch<Lead[]>("/leads_raw").then(setLeads).catch((e) => setMsg(String(e.message)));
@@ -51,10 +53,26 @@ export default function ImportPage() {
         </div>
       </form>
 
+      {done && (
+        <p className="rounded-lg bg-green-50 p-3 text-sm text-green-800">
+          บันทึก <b>{done.name}</b> เป็นลูกค้าแล้ว —{" "}
+          <Link className="underline" href={`/admin/customers/${done.id}`}>เปิดข้อมูลลูกค้า</Link>
+          {" · "}
+          <Link className="underline" href="/admin/customers">ดูลูกค้าทั้งหมด</Link>
+        </p>
+      )}
+
       <h2 className="font-semibold">รอตรวจ ({leads.length})</h2>
       <ul className="space-y-3">
         {leads.map((l) => (
-          <PromoteCard key={l.id} lead={l} onDone={load} />
+          <PromoteCard
+            key={l.id}
+            lead={l}
+            onDone={(c) => {
+              if (c) setDone(c);
+              load();
+            }}
+          />
         ))}
       </ul>
     </div>
@@ -76,7 +94,7 @@ const FIELDS: [string, string, string?][] = [
   ["note", "หมายเหตุ"],
 ];
 
-function PromoteCard({ lead, onDone }: { lead: Lead; onDone: () => void }) {
+function PromoteCard({ lead, onDone }: { lead: Lead; onDone: (c?: { id: number; name: string }) => void }) {
   const [f, setF] = useState<Record<string, string>>(lead.suggested || {});
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
@@ -102,7 +120,7 @@ function PromoteCard({ lead, onDone }: { lead: Lead; onDone: () => void }) {
       .filter(([, k]) => val(k))
       .map(([kind, k]) => ({ kind, end_date: val(k), insurer: kind === "voluntary" ? val("insurer") : null }));
     try {
-      await adminFetch(`/leads_raw/${lead.id}/promote`, {
+      const r = await adminFetch<{ customer_id: number }>(`/leads_raw/${lead.id}/promote`, {
         method: "POST",
         body: JSON.stringify({
           full_name: val("full_name"),
@@ -113,7 +131,7 @@ function PromoteCard({ lead, onDone }: { lead: Lead; onDone: () => void }) {
           policies,
         }),
       });
-      onDone();
+      onDone({ id: r.customer_id, name: val("full_name") || "ลูกค้า" });
     } catch (e) {
       setErr(String((e as Error).message));
     } finally {
@@ -142,7 +160,7 @@ function PromoteCard({ lead, onDone }: { lead: Lead; onDone: () => void }) {
         <button
           className="btn-ghost"
           disabled={busy}
-          onClick={() => adminFetch(`/leads_raw/${lead.id}/discard`, { method: "POST" }).then(onDone)}
+          onClick={() => adminFetch(`/leads_raw/${lead.id}/discard`, { method: "POST" }).then(() => onDone())}
         >
           ทิ้งแถวนี้
         </button>

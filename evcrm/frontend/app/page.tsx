@@ -2,19 +2,14 @@ import LeadForm from "@/components/LeadForm";
 import ModelSection from "@/components/site/ModelSection";
 import SiteHeader from "@/components/site/SiteHeader";
 import { groupModels, headline, type Trim } from "@/components/site/catalog";
+import { SHOP as SHOP_INFO } from "@/lib/shop";
 
 // Rendered per request (catalog data itself is cached 5 min in getCatalog), so a fresh
 // deploy never serves a page that was pre-built while the API was not up yet.
 export const dynamic = "force-dynamic";
 
-// Shop facts come from the environment (see .env.example). Empty = not shown.
-const SHOP = process.env.SHOP_NAME || "ZEEKR SRINAKARIN BY PACH";
-const PHONE = process.env.SHOP_PHONE || "";
-const LINE_URL = process.env.LINE_ADD_URL || "";
-const ADDRESS = process.env.SHOP_ADDRESS || "";
-const HOURS = process.env.SHOP_HOURS || "";
-const MAP_URL = process.env.SHOP_MAP_URL || "";
-const PROVINCE = process.env.SHOP_PROVINCE || "";
+// Shop facts: lib/shop.ts (defaults for this shop, overridable from .env)
+const { name: SHOP, phone: PHONE, lineUrl: LINE_URL, address: ADDRESS, hours: HOURS, mapUrl: MAP_URL, area: PROVINCE } = SHOP_INFO;
 const DEV = process.env.NODE_ENV !== "production";
 
 async function getCatalog(): Promise<Trim[]> {
@@ -169,14 +164,20 @@ export default async function Home() {
                 <p className="eyebrow">โชว์รูม</p>
                 <h2 className="mt-3 font-display text-h2-sm font-light sm:text-h2">แวะมาดูรถตัวจริง</h2>
               </div>
-              <dl className="grid gap-8 sm:grid-cols-3">
+              <dl className="grid gap-8 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
                 {(ADDRESS || DEV) && (
                   <div>
                     <dt className="text-small text-muted">ที่อยู่</dt>
-                    <dd className="mt-2">{ADDRESS || <Todo>SHOP_ADDRESS</Todo>}</dd>
+                    <dd className="mt-2">
+                      {ADDRESS ? (() => {
+                        // "Zeekr House Srinakarin 47 แขวง..." -> place name on line 1, Thai address below
+                        const m = ADDRESS.match(/^([^\u0E00-\u0E7F]+?)\s+([\u0E00-\u0E7F].*)$/);
+                        return m ? (<><span className="block">{m[1]}</span><span className="block text-muted">{m[2]}</span></>) : ADDRESS;
+                      })() : <Todo>SHOP_ADDRESS</Todo>}
+                    </dd>
                     {MAP_URL && (
                       <dd className="mt-3">
-                        <a className="link text-small" href={MAP_URL} target="_blank" rel="noopener">เปิดแผนที่</a>
+                        <a className="link text-small" href={MAP_URL} target="_blank" rel="noopener">นำทางด้วย Google Maps</a>
                       </dd>
                     )}
                   </div>

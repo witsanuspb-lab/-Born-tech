@@ -14,9 +14,18 @@ from .deps import require_admin
 router = APIRouter(prefix="/admin/leads_raw", tags=["admin: import"])
 
 
+VEHICLE_FIELDS = {"model", "variant", "color", "vin", "plate", "registered_on", "delivered_on", "price",
+                  "insurer", "policy_no", "voluntary_end", "prb_end", "tax_end"}
+
+
 def _out(lead: LeadRaw) -> LeadRawOut:
     out = LeadRawOut.model_validate(lead)
-    out.suggested = suggest(lead.blob or {})
+    suggested = suggest(lead.blob or {})
+    if lead.source == "storefront":
+        # "รุ่นที่สนใจ" on the web form is interest, not a car the person owns: never pre-fill
+        # the vehicle fields (promote would create a car and estimate insurance dates for it).
+        suggested = {k: v for k, v in suggested.items() if k not in VEHICLE_FIELDS}
+    out.suggested = suggested
     return out
 
 

@@ -27,7 +27,8 @@ def test_lead_goes_to_leads_raw_then_promotes_with_consent(client, db):
     lead = db.query(LeadRaw).one()
     assert lead.source == "storefront" and lead.blob["phone"] == "0815551234" and lead.blob["ip"] == "9.9.9.9"
     sug = client.get("/admin/leads_raw").json()[0]["suggested"]
-    assert sug["full_name"] == "นภา" and sug["phone"] == "0815551234" and sug["model"] == "ZEEKR 009"
+    assert sug["full_name"] == "นภา" and sug["phone"] == "0815551234"
+    assert "model" not in sug  # the model they are interested in is not a car they own
 
     out = client.post(f"/admin/leads_raw/{lead.id}/promote", json={"full_name": "นภา", "phone": "0815551234"}).json()
     db.rollback()
@@ -53,3 +54,20 @@ def test_client_ip_prefers_caddy_x_real_ip(client, db):
                     headers={"x-forwarded-for": "6.6.6.6, 9.9.9.9", "x-real-ip": "9.9.9.9"})
     assert r.status_code == 201
     assert db.query(LeadRaw).one().blob["ip"] == "9.9.9.9"
+
+
+def test_storefront_lead_is_findable_after_promote(client, db):
+    """Regression: a promoted web lead has no car, so it never shows on the expiring list --
+    it must show on the customer list with its test-drive request."""
+    client.post("/public/leads", json={**LEAD, "message": "อยากลองช่วงเช้า"})
+    lead = client.get("/admin/leads_raw").json()[0]
+    out = client.post(f"/admin/leads_raw/{lead['id']}/promote",
+                      json={"full_name": "นภา", "phone": "0815551234"}).json()
+    rows = client.get("/admin/customers").json()
+    row = next(r for r in rows if r["id"] == out["customer_id"])
+    assert row["vehicles"] == 0 and row["phone"] == "0815551234"
+    assert row["last_activity"]["type"] == "test_drive"  # the request, not the bookkeeping import row
+    detail = client.get(f"/admin/customers/{out['customer_id']}").json()
+    req = next(i for i in detail["interactions"] if i["type"] == "test_drive")
+    assert "ZEEKR 009" in req["body"] and "อยากลองช่วงเช้า" in req["body"]
+    assert client.get("/admin/customers?q=0815551234").json()[0]["id"] == out["customer_id"]

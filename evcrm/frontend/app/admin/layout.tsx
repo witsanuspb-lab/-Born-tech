@@ -9,6 +9,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         <nav className="mx-auto flex max-w-5xl items-center gap-4 px-4 py-3 text-sm">
           <span className="font-bold text-brand">หลังร้าน</span>
           <Link href="/admin" className="hover:text-brand">ใกล้ครบกำหนด</Link>
+          <Link href="/admin/customers" className="hover:text-brand">ลูกค้า</Link>
           <Link href="/admin/import" className="hover:text-brand">นำเข้าข้อมูล</Link>
         </nav>
       </header>

@@ -98,6 +98,10 @@ if ($standalone.Count -gt 0) {
     docker stop $standalone | Out-Null
 }
 
+# installs made before the rename still carry the old default name in .env: move them to the new one
+if (-not $env:EVCRM_SHOP_NAME -and (Test-Path $envFile) -and (Select-String -Path $envFile -Pattern '^SHOP_NAME=BORN TECH EV\s*$' -Quiet)) {
+    $env:EVCRM_SHOP_NAME = "ZEEKR SRINAKARIN BY PACH"
+}
 if ($env:EVCRM_SHOP_NAME -and (Test-Path $envFile)) {
     Step "Shop name: $($env:EVCRM_SHOP_NAME)"
     $lines = [IO.File]::ReadAllLines($envFile) | ForEach-Object {

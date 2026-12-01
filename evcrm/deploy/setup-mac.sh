@@ -59,6 +59,10 @@ for c in $(docker ps -q --filter "ancestor=cloudflare/cloudflared:latest" || tru
   case " $ours " in *" $c "*) ;; *) step "Stopping a cloudflared container started by hand ($c)"; docker stop "$c" >/dev/null ;; esac
 done
 
+# installs made before the rename still carry the old default name in .env
+if [ -z "${EVCRM_SHOP_NAME:-}" ] && [ -f .env ] && grep -qE '^SHOP_NAME=BORN TECH EV[[:space:]]*$' .env; then
+  EVCRM_SHOP_NAME="ZEEKR SRINAKARIN BY PACH"
+fi
 if [ -n "${EVCRM_SHOP_NAME:-}" ] && [ -f .env ]; then
   step "Shop name: $EVCRM_SHOP_NAME"
   python3 - "$EVCRM_SHOP_NAME" <<'PY'

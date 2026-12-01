@@ -7,9 +7,10 @@ import "@fontsource/ibm-plex-sans-thai/400.css";
 import "@fontsource/ibm-plex-sans-thai/500.css";
 import "@fontsource/ibm-plex-sans-thai/600.css";
 import "./globals.css";
+import { SHOP } from "@/lib/shop";
 
 export const metadata: Metadata = {
-  title: process.env.SHOP_NAME || "ZEEKR SRINAKARIN BY PACH",
+  title: SHOP.name,
   description: "รถยนต์ไฟฟ้า ทดลองขับ และบริการหลังการขาย",
 };
 

@@ -4,7 +4,7 @@ import datetime as dt
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
@@ -137,8 +137,9 @@ def stats(live: bool = False, db: Session = Depends(get_db)):
 
 
 # ---------------------------------------------------------------- customers
-@router.get("/customers", response_model=list[CustomerOut])
+@router.get("/customers")
 def list_customers(q: str | None = None, limit: int = 100, offset: int = 0, db: Session = Depends(get_db)):
+    """Newest first. Each row adds the latest activity (test-drive request, call note...) and car count."""
     stmt = select(Customer).order_by(Customer.id.desc()).limit(min(limit, 500)).offset(offset)
     if q:
         like = f"%{q.strip()}%"
@@ -147,7 +148,26 @@ def list_customers(q: str | None = None, limit: int = 100, offset: int = 0, db: 
             Customer.full_name.ilike(like), Customer.email.ilike(like), Vehicle.plate.ilike(like),
             Customer.phone.like(f"%{phone}%") if phone else False,
         )).distinct()
-    return db.scalars(stmt).all()
+    customers = db.scalars(stmt).all()
+    ids = [c.id for c in customers]
+    latest: dict[int, Interaction] = {}
+    cars: dict[int, int] = {}
+    if ids:
+        for i in db.scalars(select(Interaction).where(Interaction.customer_id.in_(ids))
+                            .order_by(Interaction.created_at.desc(), Interaction.id.desc())):
+            # the bookkeeping "import" row is only shown when there is nothing more useful
+            cur = latest.get(i.customer_id)
+            if cur is None or (cur.type == "import" and i.type != "import"):
+                latest[i.customer_id] = i
+        for cid, n in db.execute(select(Vehicle.customer_id, func.count(Vehicle.id))
+                                 .where(Vehicle.customer_id.in_(ids)).group_by(Vehicle.customer_id)):
+            cars[cid] = n
+    out = []
+    for c in customers:
+        i = latest.get(c.id)
+        out.append({**CustomerOut.model_validate(c).model_dump(), "vehicles": cars.get(c.id, 0),
+                    "last_activity": {"type": i.type, "body": i.body, "created_at": i.created_at} if i else None})
+    return out
 
 
 @router.post("/customers", response_model=CustomerOut, status_code=201)

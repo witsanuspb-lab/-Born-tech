@@ -100,6 +100,7 @@ Write-Host "================================================================" -F
 if ($ready) { Write-Host " The website is running." -ForegroundColor Green } else { Write-Host " Still starting; check again in a minute." -ForegroundColor Yellow }
 Write-Host " Website : https://$domain"
 Write-Host " Admin   : https://$domain/admin   (user: admin, password: ADMIN_PASSWORD in $envFile)"
+Write-Host " Backups : $Target\backups  (every night 02:30, kept 14 days; copy them to another disk too)"
 Write-Host " Keep this computer on and Docker Desktop running. Update later: run this same command again."
 Write-Host "================================================================" -ForegroundColor Green
 Start-Process "https://$domain"

@@ -109,7 +109,8 @@ LINE webhook / หน้า LIFF (ต้องเข้าถึงได้ต�
 
 1. [ ] รัน `deploy/setup-windows.ps1` บนคอมในร้าน (หยุด cloudflared ที่รันมือไว้ก่อนอัตโนมัติ) → ตรวจ https://zeekr-pach.borntech.online
 2. [ ] กด **Rotate token** ของ tunnel `zeekr-pach` (token เคยอยู่ในแชท/ภาพหน้าจอ) แล้วแก้ `CLOUDFLARE_TUNNEL_TOKEN` ใน `.env`
-3. [ ] เพิ่มการสำรองฐานข้อมูลทุกคืน (`pg_dump` ไปไดรฟ์อื่น + สำเนานอกเครื่อง เช่น Google Drive) และทดสอบกู้คืน 1 ครั้ง — ยังไม่มีในระบบ
+3. [x] สำรองฐานข้อมูลทุกคืน — container `backup` (`deploy/backup.sh`, 02:30, เก็บ 14 วัน, ตรวจไฟล์อ่านกลับได้) — 2026-12-01
+   - [ ] ตั้งสำเนานอกเครื่อง (`BACKUP_DIR` ไปไดรฟ์อื่น หรือคัดลอกขึ้นที่เก็บของร้าน) และทดสอบกู้คืนบนเครื่องจริง 1 ครั้ง
 4. [ ] BIOS: *Restore on AC power loss = On*; Windows: ปิด Sleep, ล็อกอินอัตโนมัติ, Docker Desktop เปิดตอนล็อกอิน, ตั้ง Active hours ของ Windows Update
 5. [ ] เปิด BitLocker (เข้ารหัสดิสก์) เพราะเครื่องเก็บข้อมูลส่วนบุคคลของลูกค้า
 6. [ ] ตั้ง health check ภายนอก (เช่น Cloudflare Health Checks หรือ UptimeRobot ฟรี) แจ้งเตือนเมื่อเว็บล่ม

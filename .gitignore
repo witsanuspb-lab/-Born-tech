@@ -11,3 +11,6 @@ build/
 venv/
 output/session_*.md
 memory/memories.json
+# evcrm database dumps (personal data)
+backups/
+*.dump

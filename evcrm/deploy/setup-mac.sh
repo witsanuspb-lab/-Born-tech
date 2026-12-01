@@ -78,6 +78,7 @@ echo "================================================================"
 [ "$ready" = yes ] && echo " The website is running." || echo " Still starting; check again in a minute."
 echo " Website : https://$DOMAIN"
 echo " Admin   : https://$DOMAIN/admin   (user: admin, password: ADMIN_PASSWORD in $APP/.env)"
+echo " Backups : $TARGET/backups  (every night 02:30, kept 14 days; copy them to another disk too)"
 echo " Keep this Mac awake and Docker Desktop running. Update later: run the same command again."
 echo "================================================================"
 command -v open >/dev/null && open "https://$DOMAIN" || true

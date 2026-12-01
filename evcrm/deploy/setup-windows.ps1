@@ -45,9 +45,11 @@ if (Test-Path $envFile) {
     docker compose -f docker-compose.yml -f docker-compose.tunnel.yml down
     Pop-Location
 }
-New-Item -ItemType Directory -Path $Target -Force | Out-Null
-if (Test-Path $App) { Remove-Item $App -Recurse -Force }
-Copy-Item -Path (Join-Path $src.FullName "evcrm") -Destination $App -Recurse
+# Replace the folder's CONTENTS, not the folder itself: a PowerShell or Explorer window that is
+# still open inside it would make removing the folder fail ("being used by another process").
+New-Item -ItemType Directory -Path $App -Force | Out-Null
+Get-ChildItem -Path $App -Force | Remove-Item -Recurse -Force
+Copy-Item -Path (Join-Path $src.FullName "evcrm\*") -Destination $App -Recurse -Force
 if (Test-Path $envBackup) { Copy-Item $envBackup $envFile -Force }
 Set-Location $App
 Write-Host "Code is in $App"

@@ -34,9 +34,9 @@ if [ -f "$APP/.env" ]; then
   step "Stopping the running website for the update (data is kept)"
   (cd "$APP" && "${COMPOSE[@]}" down)
 fi
-mkdir -p "$TARGET"
-rm -rf "$APP"
-cp -R "$SRC/evcrm" "$APP"
+mkdir -p "$APP"
+find "$APP" -mindepth 1 -maxdepth 1 -exec rm -rf {} +   # empty the folder; keep the folder itself
+cp -R "$SRC/evcrm/." "$APP/"
 [ -f "$TMP/env.backup" ] && cp "$TMP/env.backup" "$APP/.env"
 cd "$APP"
 echo "Code is in $APP"

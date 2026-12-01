@@ -284,6 +284,32 @@ def find_asset(page: str, filename: str) -> str | None:
     return m.group(0) if m else None
 
 
+def trim_transparent(data: bytes, pad: float = 0.02) -> bytes:
+    """Crop the empty transparent margin around a cut-out so every car fills its frame alike.
+    Returns the input unchanged if Pillow is missing or the image has no alpha."""
+    try:
+        import io
+
+        from PIL import Image
+    except ImportError:
+        return data
+    try:
+        im = Image.open(io.BytesIO(data))
+        im.load()
+    except Exception:  # unreadable or unsupported: keep the file as delivered
+        return data
+    if im.mode not in ("RGBA", "LA"):
+        return data
+    box = im.getchannel("A").point(lambda a: 255 if a > 8 else 0).getbbox()
+    if not box:
+        return data
+    px, py = int((box[2] - box[0]) * pad), int((box[3] - box[1]) * pad)
+    box = (max(0, box[0] - px), max(0, box[1] - py), min(im.width, box[2] + px), min(im.height, box[3] + py))
+    out = io.BytesIO()
+    im.crop(box).save(out, "WEBP", quality=82, method=6)
+    return out.getvalue()
+
+
 def fetch_images(client: httpx.Client | None = None, config: Path = IMAGES_CONFIG,
                  out_dir: Path = PUBLIC_CARS) -> tuple[dict[str, Any], list[str]]:
     """Download the configured images for every model. Returns (manifest, problems).
@@ -324,11 +350,12 @@ def fetch_images(client: httpx.Client | None = None, config: Path = IMAGES_CONFI
             except Exception as e:
                 problems.append(f"{model}: ดาวน์โหลด {filename} ไม่ได้ ({e})")
                 continue
+            body = trim_transparent(r.content) if name == "cutout" else r.content
             dest = out_dir / slug / f"{name}.webp"
             dest.parent.mkdir(parents=True, exist_ok=True)
-            dest.write_bytes(r.content)
+            dest.write_bytes(body)
             entry["files"][name] = {"src": f"/cars/{slug}/{name}.webp", "alt": alt, "source": src,
-                                    "bytes": len(r.content)}
+                                    "bytes": len(body)}
         if "cutout" in entry["files"]:
             entry["fetched_at"] = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
             manifest[model] = entry

@@ -47,7 +47,7 @@ export default function ModelSection({ model, index, heroPhoto }: { model: Model
               alt={`${model.name} ภาพด้านข้าง`}
               loading={index === 0 ? "eager" : "lazy"}
               decoding="async"
-              className="absolute inset-x-[8%] bottom-[14%] h-[76%] w-[84%] object-contain object-bottom"
+              className="absolute inset-x-[10%] bottom-[15%] h-[68%] w-[80%] object-contain object-bottom"
             />
           </>
         ) : (

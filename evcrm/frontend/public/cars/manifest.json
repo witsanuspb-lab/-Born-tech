@@ -6,7 +6,7 @@
     "src": "/cars/zeekr-009/cutout.webp",
     "alt": "ZEEKR 009",
     "source": "https://www.datocms-assets.com/142974/1778228976-white-rhd-zeekr-009-left-75.png",
-    "bytes": 97302
+    "bytes": 66930
    },
    "photo-1": {
     "src": "/cars/zeekr-009/photo-1.webp",
@@ -21,7 +21,7 @@
     "bytes": 252800
    }
   },
-  "fetched_at": "2026-12-01T03:48:21+00:00"
+  "fetched_at": "2026-12-01T06:43:02+00:00"
  },
  "ZEEKR X": {
   "page": "https://www.zeekrlife.com/th-th/models/x",
@@ -30,7 +30,7 @@
     "src": "/cars/zeekr-x/cutout.webp",
     "alt": "ZEEKR X",
     "source": "https://www.datocms-assets.com/142974/1774199456-zeekr-x_my2026_rhd_crystal-white.png",
-    "bytes": 55236
+    "bytes": 37162
    },
    "photo-1": {
     "src": "/cars/zeekr-x/photo-1.webp",
@@ -45,7 +45,7 @@
     "bytes": 177316
    }
   },
-  "fetched_at": "2026-12-01T03:48:24+00:00"
+  "fetched_at": "2026-12-01T06:43:05+00:00"
  },
  "ZEEKR 7X": {
   "page": "https://www.zeekrlife.com/th-th/models/7x",
@@ -54,7 +54,7 @@
     "src": "/cars/zeekr-7x/cutout.webp",
     "alt": "ZEEKR 7X",
     "source": "https://www.datocms-assets.com/142974/1755246002-7x-white.png",
-    "bytes": 192702
+    "bytes": 94614
    },
    "photo-1": {
     "src": "/cars/zeekr-7x/photo-1.webp",
@@ -69,6 +69,6 @@
     "bytes": 179856
    }
   },
-  "fetched_at": "2026-12-01T03:48:27+00:00"
+  "fetched_at": "2026-12-01T06:43:11+00:00"
  }
 }

@@ -49,33 +49,36 @@ export default async function Home() {
       <SiteHeader shop={SHOP} phone={PHONE} />
 
       {/* ------------------------------------------------ hero */}
-      <section className="relative flex min-h-[640px] flex-col justify-end overflow-hidden bg-ink text-on-dark sm:min-h-[88vh]">
+      <section className="relative overflow-hidden bg-ink text-on-dark sm:flex sm:min-h-[88vh] sm:flex-col sm:justify-end">
         {heroPhoto ? (
-          <>
+          // phone: the photo is its own block above the text; tablet/desktop: full-bleed behind it
+          <div className="relative h-[56vh] min-h-[340px] sm:absolute sm:inset-0 sm:h-auto sm:min-h-0">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={heroPhoto.src}
               alt={heroPhoto.alt}
               {...{ fetchpriority: "high" }}
-              className="absolute inset-0 h-full w-full object-cover object-[65%_center]"
+              className="absolute inset-0 h-full w-full object-cover object-[68%_center]"
             />
-            {/* keeps text readable over any photo: dark from the left and from the bottom */}
-            <div className="absolute inset-0 bg-gradient-to-r from-ink/90 via-ink/55 to-ink/10" />
-            <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/30 to-transparent" />
-          </>
+            {/* phone: darken the top for the header, fade the bottom into the text area */}
+            <div className="absolute inset-0 bg-gradient-to-b from-ink/80 via-ink/10 to-ink sm:hidden" />
+            {/* tablet/desktop: text column on the left stays dark whatever the photo is */}
+            <div className="absolute inset-0 hidden bg-gradient-to-r from-ink from-15% via-ink/80 via-45% to-ink/0 sm:block" />
+            <div className="absolute inset-0 hidden bg-gradient-to-t from-ink via-ink/20 to-ink/50 sm:block" />
+          </div>
         ) : (
           <div aria-hidden className="absolute inset-0 bg-[radial-gradient(ellipse_80%_55%_at_60%_70%,#2A2E31_0%,#0E1113_65%)]" />
         )}
 
-        <div className="wrap relative pb-14 pt-32 sm:pb-20">
-          <p className="eyebrow text-on-dark-muted">
+        <div className={`wrap relative pb-14 sm:pb-20 sm:pt-32 ${heroPhoto ? "-mt-10 pt-0" : "pt-32"}`}>
+          <p className="eyebrow text-on-dark">
             {brands ? `ตัวแทนจำหน่าย ${brands}` : "ตัวแทนจำหน่ายรถยนต์ไฟฟ้า"}
             {PROVINCE ? ` · ${PROVINCE}` : ""}
           </p>
           <h1 className="mt-5 max-w-[14em] font-display text-display-sm font-light sm:text-display">
             รถยนต์ไฟฟ้า พร้อมคนดูแลตลอดอายุการใช้งาน
           </h1>
-          <p className="mt-6 max-w-measure text-lead text-on-dark-muted">
+          <p className="mt-6 max-w-measure text-lead text-on-dark">
             ทดลองขับได้ทุกรุ่น พร้อมไฟแนนซ์และประกันภัย แจ้งเตือน พ.ร.บ. ภาษี และประกันให้ทุกปีทาง&nbsp;LINE
           </p>
           <div className="mt-10 flex flex-wrap gap-3">

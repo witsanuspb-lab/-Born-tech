@@ -181,3 +181,16 @@ def test_committed_images_match_manifest():
     for entry in manifest.values():
         for f in entry["files"].values():
             assert (sw.PUBLIC_CARS.parent / f["src"].lstrip("/")).exists(), f["src"]
+
+
+def test_trim_transparent_crops_empty_margin():
+    import io
+
+    from PIL import Image
+    im = Image.new("RGBA", (400, 200), (0, 0, 0, 0))
+    im.paste((255, 255, 255, 255), (100, 80, 300, 120))  # the "car"
+    buf = io.BytesIO()
+    im.save(buf, "WEBP", lossless=True)
+    out = Image.open(io.BytesIO(sw.trim_transparent(buf.getvalue())))
+    assert out.width < 220 and out.height < 50
+    assert sw.trim_transparent(b"not an image") == b"not an image"  # never throws, keeps the bytes

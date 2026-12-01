@@ -13,6 +13,7 @@ from sqlalchemy import func, select
 
 from .db import SessionLocal
 from .models import (
+    CatalogModel,
     Consent,
     ConsentPurpose,
     Customer,
@@ -61,6 +62,14 @@ def seed(db, today: dt.date | None = None) -> None:
                       insurer="วิริยะประกันภัย", policy_no=f"VIR-{2025}-{1000 + i}",
                       start_date=registered, end_date=vol_end,
                       premium=Decimal("28500"), commission=Decimal("4275")))
+
+    for i, (model, variant, price, rng, kwh, seats, blurb) in enumerate([
+        ("Dolphin", "Standard", 699900, 410, 44.9, 5, "แฮทช์แบ็กไฟฟ้าขับในเมือง ชาร์จเร็ว จอดง่าย"),
+        ("Atto 3", "Extended", 1099900, 480, 60.5, 5, "SUV ไฟฟ้าห้องโดยสารกว้าง เหมาะกับครอบครัว"),
+        ("Seal", "AWD Performance", 1599900, 580, 82.5, 5, "ซีดานสมรรถนะสูง 0-100 ใน 3.8 วินาที"),
+    ]):
+        db.add(CatalogModel(model=model, variant=variant, price=Decimal(price), range_km=rng,
+                            battery_kwh=Decimal(str(kwh)), seats=seats, blurb=blurb, sort=i))
 
     db.add(LeadRaw(source="seed", blob={"ชื่อ": "คุณเอ", "เบอร์": "081-999-0000",
                                         "รุ่น": "Atto 3", "วันจดทะเบียน": "15/03/2567"}))

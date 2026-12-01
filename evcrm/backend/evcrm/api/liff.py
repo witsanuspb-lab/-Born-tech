@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from .. import consent_text
 from ..db import get_db
 from ..models import Consent, ConsentPurpose, Customer, Interaction
-from ..phone import normalize_phone
+from ..phone import is_valid_thai_phone, normalize_phone
 from ..services import otp
 from ..services.line import LineClient, LineError
 from ..settings import get_settings
@@ -37,7 +37,7 @@ def _line_user(client: LineClient, id_token: str) -> str:
 
 def _customer_by_phone(db: Session, raw_phone: str) -> tuple[str, Customer]:
     phone = normalize_phone(raw_phone)
-    if not phone or len(phone) < 9:
+    if not is_valid_thai_phone(phone):
         raise HTTPException(422, "เบอร์โทรไม่ถูกต้อง")
     c = db.scalar(select(Customer).where(Customer.phone == phone).order_by(Customer.id).limit(1))
     if c is None:

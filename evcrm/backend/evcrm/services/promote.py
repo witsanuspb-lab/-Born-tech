@@ -4,7 +4,7 @@ from __future__ import annotations
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..models import Customer, Interaction, LeadRaw, Policy, Vehicle
+from ..models import Consent, ConsentPurpose, Customer, Interaction, LeadRaw, Policy, Vehicle
 from ..phone import normalize_phone
 from ..schemas import PromoteIn, PromoteOut
 
@@ -65,6 +65,20 @@ def promote_lead(db: Session, lead: LeadRaw, data: PromoteIn, actor: str) -> Pro
     if vehicle is not None:
         from .policies import ensure_estimated_policies  # step 3 hook
         policy_ids += [p.id for p in ensure_estimated_policies(db, vehicle)]
+
+    blob = lead.blob or {}
+    if lead.source == "storefront":
+        # the web form recorded consent at submit time: keep it, with its version and IP
+        for purpose, key in ((ConsentPurpose.service, "consent_contact"),
+                             (ConsentPurpose.marketing, "consent_marketing")):
+            if key in blob:
+                db.add(Consent(customer_id=customer.id, purpose=purpose, granted=bool(blob[key]),
+                               text_version=str(blob.get("consent_text_version") or "web"),
+                               ip=blob.get("ip"), channel="web"))
+        if blob.get("message") or blob.get("kind"):
+            db.add(Interaction(customer_id=customer.id, type=str(blob.get("kind") or "enquiry"),
+                               body=" | ".join(str(blob[k]) for k in ("model", "preferred_date", "message")
+                                               if blob.get(k)), actor="customer"))
 
     db.add(Interaction(customer_id=customer.id, type="import",
                        body=f"นำเข้าจาก leads_raw #{lead.id} ({lead.source or '-'})", actor=actor))

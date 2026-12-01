@@ -9,3 +9,8 @@ def normalize_phone(raw: str | None) -> str | None:
     if digits.startswith("66") and len(digits) in (10, 11):
         digits = "0" + digits[2:]
     return digits or None
+
+
+def is_valid_thai_phone(phone: str | None) -> bool:
+    """Normalised Thai number: 0 + 8 digits (landline) or 0 + 9 digits (mobile)."""
+    return bool(phone) and phone.isdigit() and phone.startswith("0") and len(phone) in (9, 10)

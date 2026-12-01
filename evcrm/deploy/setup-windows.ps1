@@ -56,14 +56,23 @@ Write-Host "Code is in $App"
 
 if (-not (Test-Path $envFile)) {
     Step "Creating the settings file (.env)"
-    Write-Host "It asks for the domain (press Enter for zeekr-pach.borntech.online), the shop phone, and the Cloudflare Tunnel token."
-    $cmd = "pip install -q --root-user-action=ignore bcrypt && python deploy/make_env.py"
-    if ($env:EVCRM_TUNNEL_TOKEN) {
-        # non-interactive (e.g. run by an assistant): answers come from EVCRM_* variables
-        docker run --rm -e EVCRM_TUNNEL_TOKEN -e EVCRM_DOMAIN -e EVCRM_SHOP_PHONE -v "${App}:/app" -w /app python:3.12-slim sh -c $cmd
-    } else {
-        docker run --rm -it -v "${App}:/app" -w /app python:3.12-slim sh -c $cmd
+    # Questions are asked by PowerShell itself: pasting into a hidden prompt inside `docker run -it`
+    # does not work reliably on Windows. The answers are passed to make_env.py as EVCRM_* variables.
+    if (-not $env:EVCRM_DOMAIN) { $env:EVCRM_DOMAIN = "zeekr-pach.borntech.online" }
+    Write-Host "Website address: $($env:EVCRM_DOMAIN)"
+    if ($null -eq $env:EVCRM_SHOP_PHONE) {
+        $phone = Read-Host "Shop phone shown on the website (optional, Enter to skip)"
+        if ($phone) { $env:EVCRM_SHOP_PHONE = $phone }
     }
+    while (-not $env:EVCRM_TUNNEL_TOKEN) {
+        $sec = Read-Host "Paste the Cloudflare Tunnel token (right-click to paste; it shows as *****), then Enter" -AsSecureString
+        $plain = [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec))
+        $plain = @($plain -split '\s+' | Where-Object { $_ })[-1]   # a whole "cloudflared ... eyJ..." line works too
+        if ($plain -like 'eyJ*') { $env:EVCRM_TUNNEL_TOKEN = $plain }
+        else { Write-Host "That is not a tunnel token (it starts with eyJ). Copy it again from Cloudflare > Tunnels > zeekr-pach and paste." -ForegroundColor Yellow }
+    }
+    docker run --rm -e EVCRM_TUNNEL_TOKEN -e EVCRM_DOMAIN -e EVCRM_SHOP_PHONE -v "${App}:/app" -w /app python:3.12-slim sh -c "pip install -q --root-user-action=ignore --disable-pip-version-check bcrypt && python deploy/make_env.py"
+    Remove-Item Env:EVCRM_TUNNEL_TOKEN -ErrorAction SilentlyContinue
     if (-not (Test-Path $envFile)) {
         Write-Host "No .env was created, stopping. Run this script again when the tunnel token is ready." -ForegroundColor Yellow
         return

@@ -24,6 +24,11 @@ def get_line_client() -> LineClient:
 
 
 def client_ip(request: Request) -> str | None:
+    """Customer IP. Caddy sets X-Real-IP to the address it trusts (Cloudflare's CF-Connecting-IP
+    when proxied, else the TCP peer); a client-supplied X-Forwarded-For can't override it."""
+    real = request.headers.get("x-real-ip")
+    if real:
+        return real.strip()
     fwd = request.headers.get("x-forwarded-for")
     return fwd.split(",")[0].strip() if fwd else (request.client.host if request.client else None)
 

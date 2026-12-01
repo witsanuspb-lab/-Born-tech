@@ -98,6 +98,17 @@ DNS ที่ต้องตั้งก่อน (ที่ผู้ให้�
 ขอใบรับรอง HTTPS อัตโนมัติ และตั้ง cron ส่งเตือน 08:00 ทุกวัน — ตอนจบจะแสดงรหัสเข้าหลังร้าน ให้จดไว้
 รันซ้ำเมื่อไหร่ก็ได้เพื่ออัปเดตเป็นโค้ดล่าสุด (ไฟล์ `.env` เดิมจะไม่ถูกแตะ)
 
+### ถ้าโดเมนอยู่ที่ Cloudflare (borntech.online อยู่ที่นี่)
+
+1. **DNS → Records**: เพิ่ม A `@` และ A `www` ชี้ไปที่ IP ของเซิร์ฟเวอร์
+   ตั้ง Proxy status เป็น **DNS only (เมฆสีเทา)** ไว้ก่อน จนรันสคริปต์ติดตั้งเสร็จและเปิด https://borntech.online ได้
+2. ถ้าจะเปิด Proxy (เมฆสีส้ม) ทีหลัง: **SSL/TLS → Overview** ตั้งเป็น **Full (strict)** ก่อน
+   (ห้ามใช้ Flexible: จะวน redirect ไม่สิ้นสุด) แล้วค่อยเปลี่ยนเมฆเป็นสีส้ม
+3. ใช้ Proxy แล้ว IP ลูกค้าในบันทึกความยินยอม PDPA ยังถูกต้อง: `Caddyfile` เชื่อเฉพาะ IP ของ Cloudflare
+   ให้ส่ง `CF-Connecting-IP` และส่ง IP ที่เชื่อถือได้ต่อให้ API ทาง `X-Real-IP`
+4. LINE webhook (`/line/webhook`) ใช้ได้ทั้งสองแบบ — ถ้าเปิด Bot Fight Mode / Under Attack mode แล้ว LINE กด Verify
+   ไม่ผ่าน ให้สร้าง WAF rule ยกเว้น path `/line/webhook`
+
 ## ติดตั้งบน DigitalOcean droplet
 
 1. สร้าง droplet Ubuntu, ติดตั้ง Docker + compose plugin

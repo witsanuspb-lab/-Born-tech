@@ -45,3 +45,11 @@ def test_lead_validation_honeypot_and_rate_limit(client, db):
     assert db.query(LeadRaw).count() == 0
     codes = [client.post("/public/leads", json=LEAD).status_code for _ in range(6)]
     assert codes == [201] * 5 + [429]
+
+
+def test_client_ip_prefers_caddy_x_real_ip(client, db):
+    # behind Cloudflare: a forged X-Forwarded-For comes first in the chain, X-Real-IP is what Caddy trusts
+    r = client.post("/public/leads", json=LEAD,
+                    headers={"x-forwarded-for": "6.6.6.6, 9.9.9.9", "x-real-ip": "9.9.9.9"})
+    assert r.status_code == 201
+    assert db.query(LeadRaw).one().blob["ip"] == "9.9.9.9"

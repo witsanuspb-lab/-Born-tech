@@ -10,4 +10,4 @@ COPY . .
 
 EXPOSE 8000
 # Migrate on start, then serve. The worker reuses this image via `docker compose run`.
-CMD ["sh", "-c", "alembic upgrade head && uvicorn evcrm.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips='*'"]
+CMD ["sh", "-c", "alembic upgrade head && python -m evcrm.sitewatch init-catalog && uvicorn evcrm.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips='*'"]

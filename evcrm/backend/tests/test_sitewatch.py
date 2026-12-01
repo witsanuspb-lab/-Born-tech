@@ -132,7 +132,8 @@ def test_fetch_images_downloads_resized_webp_and_reports_missing(tmp_path, monke
         return httpx.Response(200, content=b"RIFF....WEBP", headers={"content-type": "image/webp"})
 
     out = tmp_path / "cars"
-    manifest, problems = sw.fetch_images(httpx.Client(transport=httpx.MockTransport(handler)), cfg, out)
+    manifest, problems = sw.fetch_images(httpx.Client(transport=httpx.MockTransport(handler)), cfg, out,
+                                         tmp_path / "manifest.json")
     files = manifest["ZEEKR 7X"]["files"]
     assert set(files) == {"cutout", "photo-1"}
     assert (out / "zeekr-7x" / "cutout.webp").read_bytes() == b"RIFF....WEBP"
@@ -140,7 +141,7 @@ def test_fetch_images_downloads_resized_webp_and_reports_missing(tmp_path, monke
                                 "source": "https://www.datocms-assets.com/1234/99-hero.jpg", "bytes": 12}
     assert any("fm=webp" in u and "w=1800" in u for u in asked)  # cut-out resized server side
     assert len(problems) == 1 and "gone.jpg" in problems[0]
-    assert json.loads((out / "manifest.json").read_text())["ZEEKR 7X"]["page"] == "https://zeekr.test/7x"
+    assert json.loads((tmp_path / "manifest.json").read_text())["ZEEKR 7X"]["page"] == "https://zeekr.test/7x"
 
 
 def test_fetch_images_rejects_non_image_response(tmp_path, monkeypatch):
@@ -154,7 +155,8 @@ def test_fetch_images_rejects_non_image_response(tmp_path, monkeypatch):
             return httpx.Response(200, text=image_page())
         return httpx.Response(200, text="<html>blocked</html>", headers={"content-type": "text/html"})
 
-    manifest, problems = sw.fetch_images(httpx.Client(transport=httpx.MockTransport(handler)), cfg, tmp_path)
+    manifest, problems = sw.fetch_images(httpx.Client(transport=httpx.MockTransport(handler)), cfg, tmp_path,
+                                         tmp_path / "manifest.json")
     assert manifest == {} and "not an image" in problems[0]
     assert not (tmp_path / "zeekr-7x" / "cutout.webp").exists()
 
@@ -194,3 +196,15 @@ def test_trim_transparent_crops_empty_margin():
     out = Image.open(io.BytesIO(sw.trim_transparent(buf.getvalue())))
     assert out.width < 220 and out.height < 50
     assert sw.trim_transparent(b"not an image") == b"not an image"  # never throws, keeps the bytes
+
+
+def test_init_catalog_only_fills_an_empty_catalog(db):
+    msg = sw.init_catalog(db)
+    assert msg.startswith("catalog: loaded 8 trims, photos on 8"), msg
+    row = db.query(CatalogModel).filter_by(model="ZEEKR X").first()
+    assert row.image_url == "/cars/zeekr-x/cutout.webp" and row.photos
+    row.price = Decimal("1399000")
+    db.commit()
+    assert sw.init_catalog(db) == "catalog: already has rows, left as is"
+    db.refresh(row)
+    assert row.price == Decimal("1399000")

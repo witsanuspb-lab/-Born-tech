@@ -269,6 +269,8 @@ def import_catalog(db, snap: dict[str, Any]) -> tuple[int, int]:
 IMAGES_CONFIG = DATA_DIR / "zeekr_images.json"
 # frontend/public/cars, relative to this file: backend/evcrm -> evcrm/frontend/public/cars
 PUBLIC_CARS = Path(__file__).resolve().parents[2] / "frontend" / "public" / "cars"
+# lives next to the backend code so the API container (which has no frontend files) can apply it
+CARS_MANIFEST = DATA_DIR / "cars_manifest.json"
 IMAGE_HOST = "www.datocms-assets.com"
 # server-side resize/convert (imgix-style params on the asset host); webp keeps cut-out transparency
 SIZES = {"cutout": "w=1800&fm=webp&q=82", "photo-1": "w=2400&fm=webp&q=78", "photo": "w=1600&fm=webp&q=78"}
@@ -311,7 +313,7 @@ def trim_transparent(data: bytes, pad: float = 0.02) -> bytes:
 
 
 def fetch_images(client: httpx.Client | None = None, config: Path = IMAGES_CONFIG,
-                 out_dir: Path = PUBLIC_CARS) -> tuple[dict[str, Any], list[str]]:
+                 out_dir: Path = PUBLIC_CARS, manifest_path: Path = CARS_MANIFEST) -> tuple[dict[str, Any], list[str]]:
     """Download the configured images for every model. Returns (manifest, problems).
 
     Files land in <out_dir>/<slug>/cutout.webp, photo-1.webp, photo-2.webp ...
@@ -319,7 +321,6 @@ def fetch_images(client: httpx.Client | None = None, config: Path = IMAGES_CONFI
     """
     c = client or httpx.Client(timeout=60, follow_redirects=True, headers={"User-Agent": USER_AGENT})
     cfg = {k: v for k, v in json.loads(config.read_text(encoding="utf-8")).items() if not k.startswith("_")}
-    manifest_path = out_dir / "manifest.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.exists() else {}
     problems: list[str] = []
     for model, want in cfg.items():
@@ -359,13 +360,12 @@ def fetch_images(client: httpx.Client | None = None, config: Path = IMAGES_CONFI
         if "cutout" in entry["files"]:
             entry["fetched_at"] = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
             manifest[model] = entry
-    out_dir.mkdir(parents=True, exist_ok=True)
+    manifest_path.parent.mkdir(parents=True, exist_ok=True)
     manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     return manifest, problems
 
 
-def load_manifest(out_dir: Path = PUBLIC_CARS) -> dict[str, Any]:
-    p = out_dir / "manifest.json"
+def load_manifest(p: Path = CARS_MANIFEST) -> dict[str, Any]:
     return json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
 
 
@@ -390,6 +390,22 @@ def apply_images(db, manifest: dict[str, Any]) -> int:
     return n
 
 
+def init_catalog(db) -> str:
+    """Fill the catalog on a brand-new database. Does nothing once any catalog row exists,
+    so prices and photos staff set later are never overwritten on restart."""
+    from sqlalchemy import func, select
+
+    from .models import CatalogModel
+    if db.scalar(select(func.count(CatalogModel.id))):
+        return "catalog: already has rows, left as is"
+    snap = load_snapshot()
+    if not snap:
+        return "catalog: no snapshot, nothing to load"
+    created, _ = import_catalog(db, snap)
+    with_images = apply_images(db, load_manifest())
+    return f"catalog: loaded {created} trims, photos on {with_images}"
+
+
 # --------------------------------------------------------------------- cli
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="evcrm.sitewatch", description=__doc__,
@@ -401,6 +417,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("import-catalog")
     sub.add_parser("fetch-images", help="download the photos listed in data/zeekr_images.json")
     sub.add_parser("apply-images", help="set downloaded photos on the catalog (no network)")
+    sub.add_parser("init-catalog", help="first start only: fill an EMPTY catalog from snapshot + photos (no network)")
     args = ap.parse_args(argv)
 
     if args.cmd == "check":
@@ -410,6 +427,10 @@ def main(argv: list[str] | None = None) -> int:
         return code
 
     from .db import SessionLocal
+    if args.cmd == "init-catalog":
+        with SessionLocal() as db:
+            print(init_catalog(db))
+        return 0
     if args.cmd in ("fetch-images", "apply-images"):
         if args.cmd == "fetch-images":
             manifest, problems = fetch_images()
